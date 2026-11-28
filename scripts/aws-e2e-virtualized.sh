@@ -68,10 +68,12 @@ trap cleanup EXIT
 log() { echo "==> $*"; }
 
 debug_dump() {
-  # Failure diagnostics before teardown: pod states plus the tail of every
-  # log in the harness namespaces.
+  # Failure diagnostics before teardown: cluster-wide pod states and Warning
+  # events, then log tails in the harness namespaces.
   echo "==> failure diagnostics (cluster teardown follows)"
   kubectl get pods -A -o wide 2>/dev/null || true
+  echo "---- Warning events"
+  kubectl events -A --types=Warning --request-timeout=20s 2>&1 || true
   local ns pod
   for ns in wiremock-system capa-system ack-system; do
     for pod in $(kubectl get pods -n "$ns" \

@@ -258,6 +258,9 @@ jobs:
           python3 tests/test-shell-run-tags.py
           uv run python tests/test-worker-run-tags.py
 
+      - name: aws-e2e-virtualized failure diagnostics (#815)
+        run: python3 tests/test-aws-e2e-virtualized-diagnostics.py
+
   python-lint:
     name: Lint Python (ruff)
     runs-on: ubuntu-latest

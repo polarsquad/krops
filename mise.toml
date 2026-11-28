@@ -242,6 +242,11 @@ if ! python3 tests/test-kind-corefile-pin.py; then
   echo "    FAILED: kind Corefile pin" >&2
   fail=1
 fi
+echo "==> aws-e2e-virtualized failure diagnostics (#815)"
+if ! python3 tests/test-aws-e2e-virtualized-diagnostics.py; then
+  echo "    FAILED: aws-e2e-virtualized failure diagnostics" >&2
+  fail=1
+fi
 echo "==> ACK CR placement guard (#411)"
 if ! python3 tests/test-ack-cr-placement.py; then
   echo "    FAILED: ACK CR placement" >&2

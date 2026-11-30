@@ -25,7 +25,7 @@ RUN cd bootstrap-rs && cargo build --locked --release \
     && cp target/release/krops-bootstrap /usr/local/bin/krops-bootstrap
 
 # ── Stage 2: runtime with the pinned tool layer ───────────────────────────
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+) versioning=semver
 ARG MISE_VERSION=2026.11.12

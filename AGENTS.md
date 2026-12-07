@@ -140,8 +140,9 @@ scripts/toolbox-run.sh teardown <env>
 - Build `krops-toolbox:dev` and set `TOOLBOX_IMAGE` only for unreleased toolbox
   changes. Helper tasks run in that same image with `--entrypoint mise` and
   `MISE_AUTO_INSTALL=0`; use the exact invocations in `docs/operations.md`.
-- Local-host publishes only `mgmt/local-host/` and `workload/local-host/` into
-  its OCI artifact. Republish through the documented toolbox `oci-push` helper
+- Local-host publishes only `mgmt/local-host/`, `mgmt/shared/` (the shared
+  Flux Operator HelmChartProxy base), and `workload/local-host/` into its OCI
+  artifact. Republish through the documented toolbox `oci-push` helper
   after local changes. Keep `KROPS_OCI_GIT_SHA`, `KROPS_OCI_GIT_REF`, and
   `KROPS_OCI_SOURCE_URL` out of `.env`; the wrapper derives them so linked
   worktrees publish the right checkout.

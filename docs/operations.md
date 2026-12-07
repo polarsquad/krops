@@ -840,7 +840,8 @@ The local-host environment performs the cluster, Flux Operator, and FluxInstance
 steps in the `mgmt` management cluster, but does not create GitHub or SOPS
 secrets. Instead, it bootstraps a local Docker Registry container (`registry:2`)
 running on the host machine (accessible at `localhost:5001` by default),
-publishes the `mgmt/local-host/` and `workload/local-host/` folders as the
+publishes the `mgmt/local-host/`, `mgmt/shared/` (the shared Flux Operator
+HelmChartProxy base), and `workload/local-host/` folders as the
 initial `krops:latest` OCI
 artifact, and configures Flux to reconcile that path from the artifact. Flux
 then installs the CAPI core, kubeadm, and Docker infrastructure providers and
@@ -916,10 +917,11 @@ docker run --rm -it \
 # the toolbox run above pushes to over the kind network.
 ```
 
-The artifact contains only `mgmt/local-host/` and `workload/local-host/`,
-preserving those directory paths when the artifact is pulled. Keeping the
-source scope narrow also prevents local credentials and age private keys
-elsewhere in the repository from being packaged.
+The artifact contains only `mgmt/local-host/`, `mgmt/shared/` (the shared
+Flux Operator HelmChartProxy base), and `workload/local-host/`, preserving
+those directory paths when the artifact is pulled. Keeping the source scope
+narrow also prevents local credentials and age private keys elsewhere in the
+repository from being packaged.
 
 The AWS and local-talos environments add the GitHub/SOPS secrets and
 configure the FluxInstance to sync `mgmt/aws/` or `mgmt/local-talos/`

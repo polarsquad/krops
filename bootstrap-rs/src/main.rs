@@ -1967,16 +1967,13 @@ async fn watch_local_reconciliation(cfg: &Config, engine: &str) -> Result<()> {
     println!();
     println!(">>> Step 5: Flux reconciliation progress");
 
+    let flux_ns = &cfg.repo.bootstrap.flux_namespace;
+    let timeout_arg = format!("--timeout={}", cfg.local_reconcile_timeout);
+
     // The final Kustomization is created by the OCI root, so wait for it to
     // appear before asking kubectl to wait for readiness.
     if !wait_for_resource(
-        &[
-            "get",
-            "kustomization",
-            "flux-apps",
-            "--namespace",
-            &cfg.repo.bootstrap.flux_namespace,
-        ],
+        &["get", "kustomization", "flux-apps", "--namespace", flux_ns],
         60,
     )
     .await
@@ -1986,15 +1983,101 @@ async fn watch_local_reconciliation(cfg: &Config, engine: &str) -> Result<()> {
         bail!("flux-apps Kustomization missing");
     }
 
+    // The guard below waits for this Kustomization to be Ready; its
+    // healthChecks gate on the CAAPH CRD, so wait for it to exist first.
+    if !wait_for_resource(
+        &[
+            "get",
+            "kustomization",
+            "caaph-system",
+            "--namespace",
+            flux_ns,
+        ],
+        60,
+    )
+    .await
+    {
+        eprintln!("ERROR: caaph-system Kustomization was not created within 2 minutes");
+        let _ = run("flux", &["get", "kustomizations"]).await;
+        bail!("caaph-system Kustomization missing");
+    }
+
+    // CRD-ordering guard (issue #843): kustomize-controller started before
+    // the CAAPH CRD landed, so its API discovery cache predates the kind and
+    // the flux-apps health check cannot resolve HelmChartProxy; restarting
+    // the controller is the verified fix. The 5s Ready probe first keeps a
+    // rerun against an already-Ready flux-apps from restarting a healthy
+    // controller.
+    if !run_quiet(
+        "kubectl",
+        &[
+            "wait",
+            "kustomization/flux-apps",
+            "--namespace",
+            flux_ns,
+            "--for=condition=Ready",
+            "--timeout=5s",
+        ],
+    )
+    .await
+    {
+        if run(
+            "kubectl",
+            &[
+                "wait",
+                "kustomization/caaph-system",
+                "--namespace",
+                flux_ns,
+                "--for=condition=Ready",
+                &timeout_arg,
+            ],
+        )
+        .await
+        .is_err()
+        {
+            eprintln!(
+                "ERROR: caaph-system Kustomization did not become ready within {}",
+                cfg.local_reconcile_timeout
+            );
+            let _ = run("flux", &["get", "kustomizations"]).await;
+            bail!("caaph-system Kustomization not ready");
+        }
+        println!(
+            ">>> Restarting kustomize-controller to refresh its API discovery cache (issue #843)"
+        );
+        run(
+            "kubectl",
+            &[
+                "--namespace",
+                flux_ns,
+                "rollout",
+                "restart",
+                "deployment/kustomize-controller",
+            ],
+        )
+        .await?;
+        run(
+            "kubectl",
+            &[
+                "--namespace",
+                flux_ns,
+                "rollout",
+                "status",
+                "deployment/kustomize-controller",
+                &timeout_arg,
+            ],
+        )
+        .await?;
+    }
+
     println!(">>> Waiting until the local workload cluster and Flux addons are ready...");
-    let timeout_arg = format!("--timeout={}", cfg.local_reconcile_timeout);
     if run(
         "kubectl",
         &[
             "wait",
             "kustomization/flux-apps",
             "--namespace",
-            &cfg.repo.bootstrap.flux_namespace,
+            flux_ns,
             "--for=condition=Ready",
             &timeout_arg,
         ],
@@ -4263,6 +4346,69 @@ provider-manifests = []
         assert!(
             apply_overrides < substitute,
             "pivot_manifest_vars must be applied before substitution"
+        );
+    }
+
+    #[test]
+    fn discovery_refresh_sits_between_discovery_and_ready_wait() {
+        // Guard the ordering contract of the CRD-ordering guard (issue
+        // #843): inside watch_local_reconciliation the caaph-system
+        // existence wait, its Ready wait, the kustomize-controller restart,
+        // and the rollout status must sit between the flux-apps discovery
+        // error and the final readiness waits, or the discovery-cache
+        // refresh would race the flux-apps health check. Slice the function
+        // source so a truncated slice cannot pass, and anchor on literals
+        // that exist verbatim in it so a rename fails on unwrap().
+        let src = include_str!("main.rs");
+        let start = src.find("async fn watch_local_reconciliation").unwrap();
+        let end = start + src[start..].find("\nasync fn ").unwrap();
+        let func = &src[start..end];
+        assert!(
+            func.len()
+                > "async fn watch_local_reconciliation(cfg: &Config, engine: &str) -> Result<()> {"
+                    .len(),
+            "the watch_local_reconciliation slice is truncated to its signature"
+        );
+
+        let discovery_error = func
+            .find("ERROR: flux-apps Kustomization was not created")
+            .unwrap();
+        let caaph_existence =
+            discovery_error + func[discovery_error..].find("caaph-system").unwrap();
+        let caaph_ready = caaph_existence
+            + func[caaph_existence..]
+                .find("kustomization/caaph-system")
+                .unwrap();
+        // rustfmt lays the rollout argument arrays out one element per line,
+        // so the paired "rollout", "restart" and "rollout", "status"
+        // literals are not verbatim in the source; anchor on the element
+        // literals instead. The ordering chain is unchanged.
+        let restart = caaph_ready + func[caaph_ready..].find("\"restart\",").unwrap();
+        let status = restart + func[restart..].find("\"status\",").unwrap();
+        // The last --for=condition=Ready in the function: the guard's 5s
+        // skip probe, the flux-apps Ready wait, and the workload waits all
+        // sit before it, so the restart chain must precede all of them.
+        let last_ready = func.rfind("--for=condition=Ready").unwrap();
+
+        assert!(
+            discovery_error < caaph_existence,
+            "the caaph-system existence wait must follow the flux-apps discovery error"
+        );
+        assert!(
+            caaph_existence < caaph_ready,
+            "the caaph-system Ready wait must follow its existence wait"
+        );
+        assert!(
+            caaph_ready < restart,
+            "the kustomize-controller restart must follow the caaph-system Ready wait"
+        );
+        assert!(
+            restart < status,
+            "the rollout status must follow the rollout restart"
+        );
+        assert!(
+            status < last_ready,
+            "the discovery refresh must precede the final readiness wait"
         );
     }
 

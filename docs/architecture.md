@@ -206,7 +206,8 @@ Flux instance stays installed, ready for a future application workload)
    workload.
 3. The workload cluster's Flux reconciles `workload/<region>-01`, whose
    `base/` overlay
-   is intentionally empty since issue #346: the ACK controllers and the
+   is intentionally empty since issue [#346](https://github.com/polarsquad/krops/issues/346): the ACK controllers and
+   the
    Bucket / DBInstance / reader Role CRs moved to the management cluster
    (`mgmt/aws/infrastructure/ack-controllers/` and
    `mgmt/aws/infrastructure/workload-resources/`). The instance reconciles
@@ -220,7 +221,7 @@ create.
 ## Azure environment (azure)
 
 The `azure` environment mirrors `aws`: a disposable kind cluster bootstraps
-Flux, CAPZ v1.27.0 provisions an AKS management cluster (`swedencentral-management`),
+Flux, CAPZ v1.28.1 provisions an AKS management cluster (`swedencentral-management`),
 the pivot moves the management objects into it, and the management cluster's
 ASO (bundled with CAPZ) reconciles the workload Azure resources from
 `mgmt/azure/infrastructure/workload-resources/`.
@@ -261,7 +262,7 @@ flowchart TD
         CM[cert-manager]
         CO[capi-operator]
         CAPIS[capi-system]
-        CAPZS["capz-system (CAPZ v1.27.0 + bundled ASO)"]
+        CAPZS["capz-system (CAPZ v1.28.1 + bundled ASO)"]
         CAAPH[caaph-system]
         AZID["azure-identity (secret-free)<br/>AzureClusterIdentity: WorkloadIdentity"]
         ASOWI["aso-workload-identity<br/>krops-capz + FICs + data RG"]
@@ -322,11 +323,12 @@ cert-manager (the Azure resources moved to the management cluster in issue #559)
 ## GCP environment (gcp)
 
 The `gcp` environment mirrors `azure`: a disposable kind cluster bootstraps
-Flux, CAPG v1.13.1 provisions a GKE management cluster
+Flux, CAPG v1.13.1-zonal.1 (the zonal fork) provisions a GKE management cluster
 (`europe-north1-management`), the pivot moves the management objects into
-it, and the management cluster's Config Connector (KCC 1.159.0) reconciles
+it, and the management cluster's Config Connector (KCC 1.162.0) reconciles
 the GCP workload resources from
-`mgmt/gcp/infrastructure/workload-resources/` (issue #560: the workload
+`mgmt/gcp/infrastructure/workload-resources/` (issue [#560](https://github.com/polarsquad/krops/issues/560): the
+workload
 cluster no longer runs its own KCC).
 
 No GCP secret exists at rest. CAPG and the management-side Config Connector
@@ -368,9 +370,9 @@ flowchart TD
         CM[cert-manager]
         CO[capi-operator]
         CAPIS[capi-system]
-        CAPGS["capg-system (CAPG v1.13.1)<br/>WIF credential Secret, secret-free"]
+        CAPGS["capg-system (CAPG v1.13.1-zonal.1)<br/>WIF credential Secret, secret-free"]
         CAAPH[caaph-system]
-        KCCO["kcc-operator (1.159.0, Helm chart via OCIRepository)"]
+        KCCO["kcc-operator (1.162.0, Helm chart via OCIRepository)"]
         KCC["kcc (ConfigConnector in cnrm-system)<br/>WIF credential Secret"]
         KCCI["kcc-identity (KCC-managed)<br/>krops pool + mgmt provider + GSA grants"]
         WRES["workload-resources (KCC CRs, issue #560)<br/>networking / storage / postgres / iam"]
@@ -508,8 +510,8 @@ podinfo (HelmRelease reconciled by local workload Flux from OCI artifact)
 
 The `local-talos` environment targets physical bare metal: a disposable kind
 cluster installs CAPI with the Tinkerbell infrastructure provider (CAPT pinned
-to fork v0.7.1) and Talos bootstrap/control-plane providers (CABPT v0.9.0,
-CACPPT v0.9.0). The controllers match a committed Tinkerbell Hardware object
+to fork v0.7.1) and Talos bootstrap/control-plane providers (CABPT v0.11.0,
+CACPPT v0.11.1). The controllers match a committed Tinkerbell Hardware object
 (`talos-mgmt-01`), PXE-boot the target machine, and bring up an immutable
 single-node control plane. The installer image is set with the
 `hardware.tinkerbell.org/installer-image` annotation on the Hardware CR,
@@ -548,8 +550,8 @@ flowchart TD
         CO[capi-operator]
         CAPIS[capi-system]
         CAPT["capt-system (Tinkerbell CAPT v0.7.1 fork)"]
-        CABPT["cabpt-system (Talos bootstrap v0.9.0)"]
-        CACPPT["cacppt-system (Talos control plane v0.9.0)"]
+        CABPT["cabpt-system (Talos bootstrap v0.11.0)"]
+        CACPPT["cacppt-system (Talos control plane v0.11.1)"]
         TALOSMGMT["clusters/management<br/>talos-mgmt-01 (explicit controlPlaneRef)"]
 
         FS --> CM --> CO --> CAPIS
@@ -696,6 +698,8 @@ reconciles.
 ├── mgmt/azure/                    AKS management cluster (CAPZ + ASO)
 ├── mgmt/gcp/                      GKE management cluster (CAPG + Config
 │   │                              Connector operator + WIF identities)
+├── mgmt/shared/                   Shared Flux Operator HelmChartProxy base
+│   │                              that every environment references
 └── workload/                     Synced by each WORKLOAD cluster's Flux
     ├── base/                     Intentionally empty since #346 (ACK moved
     │                              to the management cluster); ready for a

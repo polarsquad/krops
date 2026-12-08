@@ -8,7 +8,7 @@ The toolbox image (`ghcr.io/polarsquad/krops-toolbox`) carries
 `krops-bootstrap` plus every tool used by bootstrap, pivot, and teardown. It
 intentionally omits the development-only Go toolchain and the Zarf CLI; a
 pinned Python and uv are present only as a runtime backend for azure-cli and
-gcloud. The image runs mise with auto-install disabled (#601), so a
+gcloud. The image runs mise with auto-install disabled ([#601](https://github.com/polarsquad/krops/issues/601)), so a
 lifecycle run never downloads tools at runtime: the pinned tool layer is
 preinstalled, and a task that touches a dev-only pin fails loudly on the
 missing tool instead of fetching it.
@@ -100,11 +100,13 @@ TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh bootstrap aws
 `KROPS_PROFILE` (or the positional profile argument after the lifecycle
 verb, which reaches `krops-bootstrap`) selects the environment. It loads
 `.env` before detecting the engine or resolving a socket for it, so a
-`.env`-selected `CONTAINER_ENGINE` takes effect from the start (issue #257).
+`.env`-selected `CONTAINER_ENGINE` takes effect from the start (issue
+[#257](https://github.com/polarsquad/krops/issues/257)).
 It also refreshes remote-registry `TOOLBOX_IMAGE` references before every
 run: it pulls the image so the mutable `:latest` tag is revalidated against
 the registry and a fresh release reaches hosts that already pulled it
-(issue #645). A failed pull never blocks a lifecycle operation; the wrapper
+(issue [#645](https://github.com/polarsquad/krops/issues/645)). A failed pull never blocks a lifecycle operation; the
+wrapper
 warns and continues with the locally cached image, so offline runs and
 registry outages keep working. Local builds (any bare `name:tag` such as
 `krops-toolbox:dev`) have no registry source and are used as-is.
@@ -147,7 +149,8 @@ groups; the krops-bootstrap CLI's own knobs (`KROPS_PROFILE`,
 [bootstrap-cli.md](./bootstrap-cli.md) ("Bootstrap and pivot controls").
 
 If an operator value is set for an immutable key, `build_env_args` prints a
-warning to stderr instead of silently discarding it (this is what let #357
+warning to stderr instead of silently discarding it (this is what let
+[#357](https://github.com/polarsquad/krops/pull/357)
 happen for `CLOUDSDK_CONFIG`).
 
 It does not pass `BOOTSTRAP_CONFIG`, `REGISTRY_READY_RETRIES`,
@@ -162,7 +165,7 @@ Inside the toolbox:
 
 - The entrypoint sets `KROPS_TOOLBOX=1` and execs `krops-bootstrap`, which
   owns engine detection, the daemon-side `ENGINE_SOCK` used by kind's socket
-  mount, and kind-network attach/detach (issue #256).
+  mount, and kind-network attach/detach (issue [#256](https://github.com/polarsquad/krops/issues/256)).
 - Bootstrap joins the `kind` network explicitly after creating (or reusing)
   the cluster; recreate, pivot, and teardown detach before deleting the
   bootstrap cluster; teardown re-joins first if it needs the internal API
@@ -182,7 +185,7 @@ Inside the toolbox:
 - The image marks `/workspace` as a git `safe.directory` (system scope) so
   git reads the host-owned checkout when the container runs as root: native
   rootful Linux Docker needs it, Docker Desktop and rootless engines never
-  hit the ownership check (issue #485). The wrapper's host-side
+  hit the ownership check (issue [#485](https://github.com/polarsquad/krops/issues/485)). The wrapper's host-side
   `KROPS_OCI_GIT_*` forwarding remains the primary metadata path for
   `oci-push`; without it the task's git fallback now prints git's own error
   instead of hiding it.
@@ -190,7 +193,7 @@ Inside the toolbox:
   host-local names (kind cluster `mgmt`, context `kind-mgmt`, local-host
   registry `krops-registry`): the later run's idempotent
   delete-before-create step deletes the earlier run's in-flight management
-  cluster (issue #640). Run them with distinct host-local names
+  cluster (issue [#640](https://github.com/polarsquad/krops/issues/640)). Run them with distinct host-local names
   (`KROPS_KIND_CLUSTER`, plus `KROPS_REGISTRY_NAME` and `REGISTRY_PORT`
   for local-host) via a raw container run with explicit `-e` entries; the
   knob semantics, precedence, and the native-script limitation are
@@ -242,7 +245,8 @@ Rules that apply to every helper run:
   address is not routable from the host (use the macOS section below for the
   port-mapped form). On Linux with a rootful engine, it works from the host
   after fixing file ownership (see the Linux section).
-- `MISE_AUTO_INSTALL=0` is the image default since #601; the flag stays in
+  - `MISE_AUTO_INSTALL=0` is the image default since [#601](https://github.com/polarsquad/krops/issues/601); the flag
+  stays in
   the examples because it is harmless and keeps older images behaving the
   same. The mounted `mise.toml` pins dev-only tools (`zarf`, `go`) that the
   image does not carry; with auto-install on, mise would try to install
@@ -443,7 +447,7 @@ tags. Do not run account-wide cleanup commands; use the
 | Quota | Code | Needed | Why |
 |---|---|---|---|
 | EC2-VPC Elastic IPs (per region) | `L-0263D0A3` | ≥ 6 free in `eu-north-1`, ≥ 3 free in `eu-west-1` | One EIP per NAT gateway (3 AZs): two clusters in `eu-north-1` (management + workload), one in `eu-west-1` |
-| VPCs per region | `L-F678F1CE` | ≥ 2 free in `eu-north-1`, ≥ 1 free in `eu-west-1` | One VPC per cluster: two clusters in a full run in `eu-north-1`, one cluster in `eu-west-1`. In e2e account 120392301094, as of 2026-09-20 (#382), the `eu-north-1` total quota was 8 (5 in use, 3 free) and the `eu-west-1` total quota was 5 (3 in use, 2 free). This is a dated snapshot, not guaranteed headroom; usage in the shared account drifts, so re-check it before every run. |
+| VPCs per region | `L-F678F1CE` | ≥ 2 free in `eu-north-1`, ≥ 1 free in `eu-west-1` | One VPC per cluster: two clusters in a full run in `eu-north-1`, one cluster in `eu-west-1`. In e2e account 120392301094, as of 2026-09-20 ([#382](https://github.com/polarsquad/krops/issues/382)), the `eu-north-1` total quota was 8 (5 in use, 3 free) and the `eu-west-1` total quota was 5 (3 in use, 2 free). This is a dated snapshot, not guaranteed headroom; usage in the shared account drifts, so re-check it before every run. |
 
 Both quotas default to 5 per region. The EIP quota stalls the run mid-way
 through the second `eu-north-1` cluster (6 EIPs needed); insufficient free
@@ -583,7 +587,7 @@ imperatively; revisit this section when a release ships.
 ### E2E resource tagging standard
 
 Every e2e AWS resource created by a bootstrap or pivot run carries four tags
-for lifecycle tracking and cost attribution (#381):
+for lifecycle tracking and cost attribution ([#381](https://github.com/polarsquad/krops/issues/381)):
 
 | Tag key | ConfigMap key | Default | Meaning |
 |---|---|---|---|
@@ -592,7 +596,8 @@ for lifecycle tracking and cost attribution (#381):
 | `krops.io/expires-at` | `KROPS_EXPIRES_AT`[^expires-at-derived] | `{now + 24h}` | Resource expiry target (RFC3339 timestamp or literal `never`) |
 | `krops.io/run-kind` | `KROPS_RUN_KIND` | `manual` | Lifecycle context (`manual`, `scheduled`, `emergency`, etc.) |
 
-[^expires-at-derived]: The `krops.io/expires-at` value is derived from `KROPS_RUN_TTL` (default `24h`); use `KROPS_RUN_TTL=none` for no expiry.
+[^expires-at-derived]: The `krops.io/expires-at` value is derived from `KROPS_RUN_TTL` (default `24h`); use
+`KROPS_RUN_TTL=none` for no expiry.
 
 #### Tag application
 
@@ -611,7 +616,7 @@ The four Kustomizations that substitute these tags set
 ConfigMap is absent the `:=` fallback of each placeholder is rendered;
 with the default `WithVariables` strategy Flux skips substitution when
 no variable is defined and the literal placeholder text is applied as
-the tag value (#505).
+the tag value ([#505](https://github.com/polarsquad/krops/issues/505)).
 
 **Not tagged:**
 
@@ -735,19 +740,22 @@ needs:
   3. Customize the installer image with the
      `hardware.tinkerbell.org/installer-image` annotation on the Tinkerbell
      `Hardware` CR: the pinned CAPT fork (v0.7.1) mirrors it into the
-     InfraMachine's `status.installerImage` (#156), which CABPT (>= v0.7.6,
-     now v0.9.0) injects as `machine.install.image`. The cluster definition
+     InfraMachine's `status.installerImage` ([#156](https://github.com/polarsquad/krops/issues/156)), which CABPT (>=
+     v0.7.6,
+     now v0.11.0) injects as `machine.install.image`. The cluster definition
      itself deliberately pins no installer image, so without the annotation
      installs use the default Image Factory schematic and CABPT treats the
      absent field as "no override".
   4. Set the machine to PXE-boot from the network Smee serves.
 
      **Installer image handoff status:** the annotation-mirror path above is
-     the mechanism in use and was validated by the #105 hardware acceptance
+     the mechanism in use and was validated by the [#105](https://github.com/polarsquad/krops/issues/105) hardware
+     acceptance
      run (done, closed, ISO boot); the only open item is the PXE/Tinkerbell-Workflow
-     provisioning transport run (issue #225). Verify the image the machine
+     provisioning transport run (issue [#225](https://github.com/polarsquad/krops/issues/225)). Verify the image the
+     machine
      actually receives until that run. Fork retirement is tracked in issue
-     #266, blocked on upstream PR
+     [#266](https://github.com/polarsquad/krops/issues/266), blocked on upstream PR
      tinkerbell/cluster-api-provider-tinkerbell#604, which still carries the
      installer-image mirror the fork adds.
 - Two site-specific values in
@@ -806,7 +814,7 @@ providers — including the Arc ones — and creates the shared resource group
 and the `krops-capz` user-assigned identity with its role
 grants; nothing it prints is secret). After the kind cluster is created,
 bootstrap-rs runs the `arc-federate` mise task, which Arc-connects kind with
-an OIDC issuer for CAPZ/ASO workload identity (issue #236).
+an OIDC issuer for CAPZ/ASO workload identity (issue [#236](https://github.com/polarsquad/krops/issues/236)).
 
 GCP: see [gcp.md](./gcp.md) for the project prep step that precedes
 the `gcp` wrapper run (`gcp-bootstrap` enables the APIs and creates the
@@ -989,7 +997,7 @@ docker run --rm -it --network kind -p 9898:9898 \
   port-forward --namespace podinfo --address 0.0.0.0 service/podinfo 9898:9898
 ```
 
-The workload uses Kubernetes v1.36.4. A CAPI ClusterResourceSet installs a
+The workload uses Kubernetes v1.37.0. A CAPI ClusterResourceSet installs a
 pinned Kindnet daemon as its CNI before the Flux addons are delivered.
 The management cluster needs access to the container-engine socket, which
 the bootstrap mounts automatically.
@@ -998,7 +1006,8 @@ Local-host bootstrap first waits for the management `flux-apps` Kustomization
 without printing transient `Unknown` status rows. Before that wait, the
 bootstrap waits for `caaph-system` to be Ready and restarts
 `kustomize-controller` once so its API discovery cache sees the CAAPH CRD
-(issue #843), skipping the restart when `flux-apps` is already Ready. After
+(issue [#843](https://github.com/polarsquad/krops/issues/843)), skipping the restart when `flux-apps` is already Ready.
+After
 `flux-apps` becomes Ready, it connects to `local-workload`, streams the
 workload Flux controller error logs, and returns after the workload root
 Kustomization becomes Ready.

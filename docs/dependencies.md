@@ -19,7 +19,7 @@ Renovate discovers and updates versions in:
   (`mise.gcp.toml`, resolved via the gcr.io/google-cloud-cli docker
   datasource). Explicit per-tool custom managers replace the native mise
   manager so each pin resolves against the intended upstream project. The
-  node pin additionally carries a version cap (issue #724): the CI
+  node pin additionally carries a version cap (issue [#724](https://github.com/polarsquad/krops/issues/724)): the CI
   digest-pinning job installs and runs the pinned Renovate CLI, which only
   accepts node 24.x, so Renovate proposes 24.x updates for the mise node
   pin and the setup-node pin in `.github/workflows/validate.yml` (which the
@@ -34,12 +34,14 @@ Renovate discovers and updates versions in:
   the adjacent `# renovate:` metadata. The workload Flux Operator
   HelmChartProxy chart pin in the shared base
   `mgmt/shared/flux-apps/flux-operator/flux-operator.yaml` has its own
-  annotation-driven manager (issue #244). `mise run validate` cross-checks the
+  annotation-driven manager (issue [#244](https://github.com/polarsquad/krops/issues/244)). `mise run validate`
+  cross-checks the
   `[charts]` pins against their declarative Helm releases and proxies,
   including the shared base. cert-manager's
   pin, its `pivot.sh`/HelmRelease counterparts, its `airgap/zarf.yaml` chart
   pin, and its four `airgap/images.txt`/`airgap/zarf.yaml` image tags all
-  share the `platform-charts` group so they can't drift apart (issue #322).
+  share the `platform-charts` group so they can't drift apart (issue
+  [#322](https://github.com/polarsquad/krops/issues/322)).
   The Helm index publishes cert-manager versions as `v1.21.x`. The pins in
   `bootstrap.toml`, `pivot.sh`, and the HelmReleases are spelled without the
   leading `v`; `airgap/zarf.yaml` keeps the `v` as a literal in its
@@ -58,7 +60,7 @@ Renovate discovers and updates versions in:
   values, and clusterctl provider CRs under `capi-providers/`.
 - `kindest/node` image tags wherever they are referenced in management
   manifests and air-gap scripts, and the `kind-node-image` pin in
-  `bootstrap.toml` (the kind bootstrap node, #647).
+  `bootstrap.toml` (the kind bootstrap node, [#647](https://github.com/polarsquad/krops/issues/647)).
 - `airgap/images.txt` and `airgap/zarf.yaml`: container image references,
   pinned by digest. `airgap/zarf.yaml` also embeds its own Helm chart-version
   pins (e.g. cert-manager's); the cert-manager one is annotation-driven like
@@ -77,7 +79,8 @@ Renovate discovers and updates versions in:
   and grouped with `bootstrap.toml` and the Git manifests until the native
   shell path retires.
 - `virtualized-e2e/**/*.yaml.tmpl`: annotated docker image pins in the
-  WireMock harness templates (issue #355), digest-pinned like the air-gap
+  WireMock harness templates (issue [#355](https://github.com/polarsquad/krops/issues/355)), digest-pinned like the
+  air-gap
   inventory while retaining readable tags.
 
 Grouping rules keep GitHub Actions updates together (excluding workflow container
@@ -94,7 +97,8 @@ before the merge. A `minimumReleaseAge` of 3 days (npm's unpublish window)
 keeps a freshly published, possibly compromised release from landing on
 `main` unreviewed.
 
-The `kubernetes-version` group (#142) covers `kindest/node` (docker datasource:
+The `kubernetes-version` group ([#142](https://github.com/polarsquad/krops/issues/142)) covers `kindest/node` (docker
+datasource:
 the local-host node image, the `kind-node-image` pin in `bootstrap.toml`, and
 both Cluster `topology.version` pins; the digest-pinned `kindest/node` managers
 must capture the `v` inside `currentValue`, because Renovate resolves digests
@@ -119,17 +123,19 @@ are intentionally excluded from this group.
 
 cert-manager's Helm chart version and its container image tags used to be
 tracked as separate, ungrouped dependencies. Four separate Renovate PRs
-(#281-#284) bumped only the image tags in `airgap/images.txt` and
+([#281](https://github.com/polarsquad/krops/issues/281)-[#284](https://github.com/polarsquad/krops/issues/284)) bumped
+only the image tags in `airgap/images.txt` and
 `airgap/zarf.yaml` to v1.21.2, while nothing bumped any chart-version pin,
 still at 1.21.1. Since `values/cert-manager.yaml` has no image-tag override,
 the chart deployed pods expecting v1.21.1 images by default, but Zarf had
 only mirrored v1.21.2, so every cert-manager pod sat in `ImagePullBackOff`
-and Helm's install wait ran out its 15-minute timeout (issue #322) --
+and Helm's install wait ran out its 15-minute timeout (issue [#322](https://github.com/polarsquad/krops/issues/322)) --
 initially misdiagnosed as a Kubernetes-version incompatibility and reported
 as such upstream before being retracted
 ([cert-manager/cert-manager#9123](https://github.com/cert-manager/cert-manager/issues/9123)).
 The `platform-charts` group now covers cert-manager's chart pin and its
-image tags together, same as the `kubernetes-version` group (#142) does for
+image tags together, same as the `kubernetes-version` group ([#142](https://github.com/polarsquad/krops/issues/142))
+does for
 Kubernetes; `airgap/zarf.yaml`'s own chart-version line was not tracked by
 any manager at all before this (confirmed with a real `renovate
 --dry-run=full` run, which returned zero dependencies for that line), so an
@@ -137,8 +143,11 @@ annotation-driven custom manager was added for it, mirroring
 `bootstrap.toml`'s pattern.
 
 cert-manager 1.21 officially supports Kubernetes 1.33-1.36 according to its
-published support window. The repo currently pins Kubernetes v1.36.4 in
-`mgmt/local-host/clusters/docker/cluster.yaml`, which is within that window.
+published support window. The repo pins cert-manager chart 1.21.3 in
+`bootstrap.toml`, Kubernetes v1.37.0 in
+`mgmt/local-host/clusters/docker/cluster.yaml`, and Kubernetes v1.37.2 in the
+local-talos cluster definition. That pairing sits outside the published
+window. The [known issues registry](./known-issues.md) owns that limitation.
 The test `tests/test-cert-manager-kubernetes-support.py`
 validates the pairing against a hardcoded list of empirically tested
 combinations. It warns with a GitHub annotation when the pairing is not yet
@@ -181,7 +190,8 @@ Renovate bumps the mise self-pin in `mise.toml` (and the Dockerfile's
 `ARG MISE_VERSION`) on its normal cadence. Between a pin bump and the next
 release, the published `:latest` carries an older mise that refuses to run
 against a fresh main checkout, so the default toolbox path fails for new
-users (issue #639). The `toolbox-mise-drift` workflow watches that window:
+users (issue [#639](https://github.com/polarsquad/krops/issues/639)). The `toolbox-mise-drift` workflow watches that
+window:
 on a schedule, on dispatch, and on main pushes to `mise.toml` or
 `bootstrap-rs/Dockerfile`, it compares `mise.toml`'s `min_version` against
 the mise inside the published image and opens, updates, or closes one
@@ -195,7 +205,8 @@ local build documented in `scripts/toolbox-run.sh`'s header.
    renovate.json5".
 2. Review the raw and rendered diffs. The `validate` workflow checks kustomize
    builds, air-gap digest pinning, managed-pin extraction coverage,
-   `bootstrap.toml` consistency, YAML, and (#142) that `airgap/images.txt`'s
+   `bootstrap.toml` consistency, YAML, and ([#142](https://github.com/polarsquad/krops/issues/142)) that
+   `airgap/images.txt`'s
    `kube-apiserver`/`kube-controller-manager`/`kube-proxy`/`kube-scheduler`,
    `coredns`, `etcd`, and `pause` pins match what the pinned `kindest/node`
    version's real `kubeadm` binary actually deploys
@@ -212,10 +223,11 @@ local build documented in `scripts/toolbox-run.sh`'s header.
    enforced by `tests/test-kind-node-image-consistency.py`, which requires
    the `kind-node-image` pin in `bootstrap.toml` to equal the ClusterClass
    `customImage` pins, the Cluster `topology.version` pins, and the airgap
-   `kindest/node` refs (#647). The check compares against `kubeadm config
+   `kindest/node` refs ([#647](https://github.com/polarsquad/krops/issues/647)). The check compares against `kubeadm
+   config
    images list` for that version, not a live `crictl` harvest against a
    running node -- worth re-confirming there once an operator has one.
-   Also (#322) that cert-manager's chart
+   Also ([#322](https://github.com/polarsquad/krops/issues/322)) that cert-manager's chart
    version (`bootstrap.toml`) matches `pivot.sh`, `airgap/zarf.yaml`'s
    embedded chart version, and the cert-manager image tags in
    `airgap/images.txt`/`airgap/zarf.yaml`
@@ -236,7 +248,8 @@ local build documented in `scripts/toolbox-run.sh`'s header.
    `spec.version` (#842).
 6. Merge manually.
 
-The best fix for #142 items 3-4 would be Renovate itself running a script
+The best fix for [#142](https://github.com/polarsquad/krops/issues/142) items 3-4 would be Renovate itself running a
+script
 that regenerates `airgap/images.txt`'s k8s component pins from
 `kubeadm config images list` right after a `kindest/node` bump, via
 [`postUpgradeTasks`](https://docs.renovatebot.com/configuration-options/#postupgradetasks)
@@ -244,12 +257,13 @@ with `executionMode: "branch"` -- the PR would open already correct, with
 nothing left to verify. That isn't available here: `postUpgradeTasks` is not
 enabled by default on the hosted Mend/Renovate GitHub App this repo runs,
 only on a self-hosted Renovate, and this repo deliberately moved off
-self-hosting (issue #90, `6ad1db6`) to avoid maintaining a runner. Mend has
+self-hosting (issue [#90](https://github.com/polarsquad/krops/issues/90), `6ad1db6`) to avoid maintaining a runner.
+Mend has
 allowlisted `postUpgradeTasks` for individual hosted-App repos on request
 before (after reviewing the script), so this is a request to make, not a
 hard platform limit -- tracked in
 [renovatebot/renovate#46270](https://github.com/renovatebot/renovate/discussions/46270),
-with the tech debt tracked in #326. The `validate.yml`
+with the tech debt tracked in [#326](https://github.com/polarsquad/krops/issues/326). The `validate.yml`
 `test-airgap-kubeadm-images.py` check is the fallback in the meantime: it
 fails the PR before merge instead of letting the drift ship silently, and
 `--fix` is the manual stand-in for the script. If Mend allowlists
@@ -275,7 +289,8 @@ verify the pairing during review.
   `ghcr.io/polarsquad/krops-toolbox:latest`; Renovate does not manage this
   runtime default. The wrapper revalidates the mutable tag against the
   registry on every run (best-effort pull with a local-cache fallback), so
-  a fresh release reaches hosts that already pulled `:latest` (issue #645).
+  a fresh release reaches hosts that already pulled `:latest` (issue
+  [#645](https://github.com/polarsquad/krops/issues/645)).
 - The toolbox Dockerfile installs `docker-ce-cli` from Docker's apt repository
   without a package-version pin. Its client version intentionally follows that
   repository, while the base image, mise installer, and Podman client remain
@@ -284,7 +299,8 @@ verify the pairing during review.
   `appVersion` values, `bootstrap-rs/Cargo.toml`'s package version, and the
   Zarf package `metadata.version` are not dependency pins.
 - The Zarf CLI pin in `mise.toml` keeps `version` unprefixed and adds `v`
-  literally in `asset_pattern` (issue #324), so the rendered asset name does
+  literally in `asset_pattern` (issue [#324](https://github.com/polarsquad/krops/issues/324)), so the rendered asset
+  name does
   not depend on how mise normalizes a `v`-prefixed version. `asset_pattern` also remaps `arch()` to
   `amd64`/`arm64`, since Zarf's release assets don't use mise's default
   `x64`/`arm64` naming. `tests/test-mise-zarf-pin.py` installs the pinned

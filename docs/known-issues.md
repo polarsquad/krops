@@ -196,7 +196,9 @@ values: `open`, `mitigated`, `upstream-tracked`, `fixed in <PR>`.
 
 ### Acceptance re-run pending after the CAPG fixes
 
-- **What**: the first live acceptance run (#319 stage B, 2026-10-19)
+- **What**: the first live acceptance run
+  ([#319](https://github.com/polarsquad/krops/issues/319) stage B,
+  2026-10-19)
   surfaced a zonal node-pool convergence bug and a WIF `generateToken`
   failure; both are fixed, but acceptance is pending the re-run.
 - **Where it bites**: GCP, bootstrap, pivot, run (the environment is not
@@ -390,22 +392,24 @@ by the registry; this section is the canonical copy of its entries).
 
 ## Cross-environment
 
-### cert-manager 1.21.2 runs outside its published Kubernetes support window
+### cert-manager 1.21.3 runs outside its published Kubernetes support window
 
-- **What**: the pinned cert-manager 1.21.2 officially supports Kubernetes
-  1.33-1.36, while the repo pins v1.37.0 (local-host) and v1.37.1
+- **What**: the pinned cert-manager 1.21.3 officially supports Kubernetes
+  1.33-1.36, while the repo pins v1.37.0 (local-host) and v1.37.2
   (local-talos).
 - **Where it bites**: local-host and local-talos, bootstrap (and any
   bootstrap.toml PR that bumps one side without the other).
 - **Why**: platform risk from the krops pin choice. The support window is
   published on the [cert-manager supported releases
   page](https://cert-manager.io/docs/installation/supported-releases); the
-  pairing was validated by
+  1.21.2 pairing was validated by
   [air-gapped run 35554802424](https://github.com/polarsquad/krops/actions/runs/35554802424)
-  and is listed in `tests/test-cert-manager-kubernetes-support.py` (now
-  notice-only; the hard gate that blocked bootstrap.toml PRs was removed in
-  [#458](https://github.com/polarsquad/krops/pull/458); the original issue
-  is [#384](https://github.com/polarsquad/krops/issues/384)).
+  and its row is listed in `tests/test-cert-manager-kubernetes-support.py`
+  (now notice-only; the hard gate that blocked bootstrap.toml PRs was removed
+  in [#458](https://github.com/polarsquad/krops/pull/458); the original issue
+  is [#384](https://github.com/polarsquad/krops/issues/384)). The current
+  1.21.3 pin combination is not in that list yet, so the test prints a
+  warning annotation until a run validates it.
 - **Workaround / status**: the pairing works in practice (air-gapped
   deploys pass); keep the two pins inside the published window when either
   moves.

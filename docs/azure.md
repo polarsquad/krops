@@ -8,9 +8,9 @@ reconciles the workload Azure resources from
 
 | AWS (`aws`) | Azure (`azure`) |
 |---|---|
-| CAPA, `AWSManagedControlPlane` | CAPZ v1.27.0, `AzureASOManagedControlPlane` (AKS via inline ASO resources) |
-| ACK controllers on the management cluster only (issue #346) | ASO bundled by CAPZ on the management cluster only (workload release removed, issue #559) |
-| Static SOPS credentials on the management cluster (no EKS Pod Identity since issue #346) | Workload identity: user-assigned identity + federated credential + role assignment, reconciled by the ASO bundled with CAPZ on mgmt |
+| CAPA, `AWSManagedControlPlane` | CAPZ v1.28.1, `AzureASOManagedControlPlane` (AKS via inline ASO resources) |
+| ACK controllers on the management cluster only (issue [#346](https://github.com/polarsquad/krops/issues/346)) | ASO bundled by CAPZ on the management cluster only (workload release removed, issue [#559](https://github.com/polarsquad/krops/issues/559)) |
+| Static SOPS credentials on the management cluster (no EKS Pod Identity since issue [#346](https://github.com/polarsquad/krops/issues/346)) | Workload identity: user-assigned identity + federated credential + role assignment, reconciled by the ASO bundled with CAPZ on mgmt |
 | S3 bucket | Storage account + blob container |
 | RDS PostgreSQL | PostgreSQL Flexible Server (private access, Entra-only auth) |
 | IAM reader role | none yet (follow-up) |
@@ -114,7 +114,7 @@ Teardown is manual for now: `scripts/toolbox-run.sh teardown azure` refuses
 and prints
 the steps (`teardown.manual` in `bootstrap.toml`), including deleting the Arc
 resource (`az connectedk8s delete`). Automating the Azure orphan sweep is
-tracked in the follow-up issue linked from #71.
+tracked in the follow-up issue linked from [#71](https://github.com/polarsquad/krops/issues/71).
 
 ## Reconciliation order
 
@@ -124,10 +124,10 @@ azure-identity, aso-workload-identity, workload-resources, swedencentral
 (clusters), flux-apps.
 `azure-vars` is applied by the root `mgmt/azure` sync, which does no
 substitution, so the ConfigMap exists before `azure-identity`,
-`aso-workload-identity`, and `workload-resources` build (issue #507).
+`aso-workload-identity`, and `workload-resources` build (issue [#507](https://github.com/polarsquad/krops/issues/507)).
 
 Workload cluster: cert-manager only (the Azure resources moved to the
-management cluster in issue #559).
+management cluster in issue [#559](https://github.com/polarsquad/krops/issues/559)).
 
 ## Upgrading CAPZ and ASO
 

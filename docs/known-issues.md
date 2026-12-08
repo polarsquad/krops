@@ -260,6 +260,29 @@ values: `open`, `mitigated`, `upstream-tracked`, `fixed in <PR>`.
 - **Workaround / status**: follow-up; no dedicated issue tracks them yet.
 - **Status**: open
 
+## Local-host
+
+### The CAPD manager image ships on gcr.io
+
+- **What**: the CAPD provider's manager image is published upstream on
+  `gcr.io/k8s-staging-cluster-api/capd-manager`. Runners with default-deny
+  egress cannot reach gcr.io and no allowed registry carries the image, so
+  capd-system cannot pull the manager.
+- **Where it bites**: local-host on an egress-restricted runner, bootstrap
+  and run (the CAPD manager pod cannot start and workload-cluster
+  provisioning stalls until the image arrives).
+- **Why**: platform constraint. The krops-e2e runner enforces default-deny
+  egress ([#729](https://github.com/polarsquad/krops/issues/729)) and its
+  allowlist does not include gcr.io. Source:
+  [#842](https://github.com/polarsquad/krops/issues/842).
+- **Workaround / status**: krops pins the manager container to the org
+  mirror `ghcr.io/polarsquad/krops-mirror-capd-manager` at the same digest,
+  tag-locked to `spec.version`, via `imageUrl` in
+  `mgmt/local-host/capi-providers/capd-system/provider.yaml`. The air-gap
+  inventory keeps the gcr.io reference because Zarf pulls it at package
+  build time, when gcr.io is reachable.
+- **Status**: mitigated
+
 ## Air-gapped (local-host)
 
 Source for all entries in this section: the

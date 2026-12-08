@@ -152,10 +152,14 @@ air-gapped nightly deploy on that new pairing, then add the row to the
 The CAPI group spans both the `github-releases`/`github-release-attachments`
 release lookups and the `docker`-datasource digest-pinned images those same
 providers deploy (`registry.k8s.io/cluster-api*`,
-`registry.k8s.io/cluster-api-helm/*`, `gcr.io/k8s-staging-cluster-api/*`), so
-a CAPI version bump lands its release assets and images in one PR instead of
-two. CAPZ's one-minor-at-a-time override (issue #71) only matches the
-`github-releases` datasource, so it is unaffected by the image grouping.
+`registry.k8s.io/cluster-api-helm/*`, `gcr.io/k8s-staging-cluster-api/*`),
+plus the CAPD manager mirror pin
+`ghcr.io/polarsquad/krops-mirror-capd-manager` (#842): egress-restricted
+runners pull the manager from the mirror instead of gcr.io, and the pin's tag
+is locked to the provider's `spec.version`. A CAPI version bump lands its
+release assets and images in one PR instead of two. CAPZ's
+one-minor-at-a-time override (issue #71) only matches the `github-releases`
+datasource, so it is unaffected by the image grouping.
 
 ## Toolbox release version
 
@@ -224,7 +228,13 @@ local build documented in `scripts/toolbox-run.sh`'s header.
    the new release (`crictl images` on a node) and reconcile the
    `airgap/images.txt` component tags (`etcd`, `coredns/coredns`, `pause`)
    with them before merging.
-5. Merge manually.
+5. For a cluster-api group PR that bumps a provider version: mirror the new
+   `capd-manager` tag to `ghcr.io/polarsquad/krops-mirror-capd-manager`
+   before merging. The lockstep test
+   (`tests/test-renovate-cluster-api-grouping.py`) fails until the mirror
+   carries the tag, because the manager pin's tag must equal the provider's
+   `spec.version` (#842).
+6. Merge manually.
 
 The best fix for #142 items 3-4 would be Renovate itself running a script
 that regenerates `airgap/images.txt`'s k8s component pins from

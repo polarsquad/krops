@@ -72,9 +72,11 @@ conflicting versions or digests.
 
 Renovate has no native zarf manager, so the air-gap surfaces are
 managed by the shared custom-regex managers in `renovate.json5` rather than a
-native manager. That is an accepted deviation from issue #228's "discovered
+native manager. That is an accepted deviation from issue [#228](https://github.com/polarsquad/krops/issues/228)'s
+"discovered
 by a native Renovate manager" acceptance criterion; the ownership invariant
-above is the CI-enforced guard against the partial updates #228 is about.
+above is the CI-enforced guard against the partial updates [#228](https://github.com/polarsquad/krops/issues/228) is
+about.
 
 Every package build must be signed. For an operator build, generate or obtain
 a Cosign-compatible key pair, keep the private key outside the repository, and
@@ -177,7 +179,9 @@ variant is generated at build time by `build-config-artifact.sh`.
 
 **Why OCI, not Gitea.** The local-host environment moved from a GitHub
 `GitRepository` to an OCI-artifact sync (`oci://krops-registry:5000/krops`)
-in PRs #30/#31/#33. There is no `GitRepository` left to rewrite, so the Zarf
+in PRs
+[#30](https://github.com/polarsquad/krops/pull/30)/[#31](https://github.com/polarsquad/krops/pull/31)/[#33](https://github.com/polarsquad/krops/pull/33).
+There is no `GitRepository` left to rewrite, so the Zarf
 git-server is unused; the config crosses the gap as an OCI artifact inside the
 Zarf package and is published into Zarf's internal registry at deploy time.
 The verification linchpin is the agent's **image rewrite** plus a Ready
@@ -191,10 +195,10 @@ The verification linchpin is the agent's **image rewrite** plus a Ready
 | `archives/zarf-init-arm64.tar.zst` | `zarf init` (registry + agent); built by `zarf tools download-init` from the zarf CLI pinned in `mise.toml` and renamed at build time, so `mise.toml` stays the sole version declaration |
 | bundled `clusterctl` CLI binaries | render CAAPH's staged provider template at deploy time on macOS or Linux arm64 |
 | `zarf-package-krops-airgap-arm64-0.1.0.tar.zst` | signed package, including per-component Syft JSON/HTML SBOMs and the Sigstore signature bundle |
-| `archives/kindest_node_v1.36.4_mgmt.tar` | mgmt kind node (host daemon) |
-| `archives/kindest_node_v1.36.4.tar` | CAPD workload and management nodes (host daemon) |
+| `archives/kindest_node_v1.37.0_mgmt.tar` | mgmt kind node (host daemon) |
+| `archives/kindest_node_v1.37.0.tar` | CAPD workload and management nodes (host daemon) |
 | `archives/kindest_haproxy_*.tar` | CAPD load balancer |
-| `archives/docker.io_library_registry_2.8.3.tar` | krops-registry container |
+| `archives/docker.io_library_registry_3.1.2.tar` | krops-registry container |
 | `archives/workload-pod-images.tar` | flux controllers + podinfo for `preLoadImages` |
 | `archives/charts/{flux-operator,podinfo}-*.tgz` | OCI charts seeded into krops-registry |
 | `config-artifact/` | trimmed GitOps tree, re-pushed as `krops:latest` |
@@ -375,14 +379,16 @@ enforce it.
    This replaced committed, static component snapshots (and the
    `scripts/substitute-components.sh` helper that patched them), which had no
    mechanism keeping them in sync with the digest pins Renovate manages in
-   `zarf.yaml` — see issue #80's investigation for how that drifted a whole
+   `zarf.yaml` — see issue [#80](https://github.com/polarsquad/krops/issues/80)'s investigation for how that drifted a
+   whole
    CAPI minor version out of sync undetected.
    The `capi-core` component stages the `clusterctl` binaries,
    `clusterctl-providers.yaml`, and `scripts/resolve-clusterctl.sh` once;
    `capi-providers` and `caaph` reuse them from `/tmp/krops-airgap` since
    they run later in the same deploy. All three components' deploy actions
    source `resolve-clusterctl.sh` rather than repeating its arch-detection
-   and executable check inline (issue #354: a third copy of that block was
+   and executable check inline (PR [#354](https://github.com/polarsquad/krops/pull/354): a third copy of that
+   block was
    the point a shared script paid off). The bundled `clusterctl` release
    itself versions independently of the providers it renders: it does not
    need to track their version, and pinning it separately is intentional,
@@ -412,7 +418,7 @@ enforce it.
    136 content blobs), so CAPD nodes come up offline with no pulls. Only the
    workload Flux controllers and podinfo need `preLoadImages`.
 7. **`zarf package deploy`'s Helm `--wait` prints no progress**, so a hang
-   inside it (issue #322: cert-manager's install ran out its 15-minute
+   inside it (issue [#322](https://github.com/polarsquad/krops/issues/322): cert-manager's install ran out its 15-minute
    timeout) gives no clue what got stuck by itself. `offline-run.sh` dumps
    cert-manager's pods, pod descriptions, pod logs, cluster-wide events, and
    node status to `/tmp/airgap-cert-manager-debug.txt` when that step fails,
@@ -422,7 +428,8 @@ enforce it.
    registry.** Zarf stores the bundled image by digest only
    (`<repo>@sha256:...`, no tag), while the agent rewrites a tag-only pod image
    to `<tag>-zarf-<crc>`, which was never pushed. Pods sat in ImagePullBackOff
-   (`NotFound`) until the Helm timeout, from the digest pins in #189 until the
+   (`NotFound`) until the Helm timeout, from the digest pins in [#189](https://github.com/polarsquad/krops/pull/189)
+   until the
    fix. Every pod image therefore references the digest the bundle carries:
    the cert-manager and flux-operator chart values set it, the FluxInstance
    controller patches carry it, and `pin_image_digests`
@@ -484,7 +491,8 @@ enforce it.
      the certificate SAN. Any workflow that reuses `offline-run.sh` verifies
      correctly by setting that one variable, whether it's `air-gapped.yml`
      on a schedule, a fork, or a differently-named workflow entirely
-     (`prototype-k3s-mgmt.yml`, issue #333) — no workflow name, repo, or ref
+     (`prototype-k3s-mgmt.yml`, PR [#333](https://github.com/polarsquad/krops/pull/333)) — no workflow name, repo,
+     or ref
      needs hardcoding, and none of it breaks if a workflow file is renamed.
 - Each kind/CAPD "node" is a container running a full nested systemd, and
      a job with a management cluster plus a CAPD workload cluster runs four
@@ -494,7 +502,8 @@ enforce it.
      raises `fs.inotify.max_user_watches`/`max_user_instances` (kind's own
      documented values) before creating any node containers. The scheduled
      `air-gapped.yml` (`isolated-deploy` job) raises the same limits; its
-     missing step caused #322/#488, and
+     missing step caused
+     [#322](https://github.com/polarsquad/krops/issues/322)/[#488](https://github.com/polarsquad/krops/issues/488), and
      `airgap/tests/test-airgap-workflow-config.py` now guards it.
 
 ## Known limitations / follow-ups
@@ -566,11 +575,11 @@ and `zarf package inspect sbom` each extract the package to a temporary
 directory during verification. The extraction is a full unpack of the package
 (measured 1.7-2.5 GiB for the current 1.6 GiB package), so the peak footprint
 of `apply` is active + .staging + one extraction (~5.8 GiB for the current
-package). `verify-package.sh` points zarf's temporary directory (global
-`--tmpdir` flag, zarf 0.88.0) at a sibling of the SBOM output directory and
-removes it on every exit path; zarf 0.88.0 leaves the extraction directory
-behind when verification fails, so that cleanup is what reclaims the space on
-a rejected package. Budget the peak on the filesystem holding `archives/`.
+package). `verify-package.sh` points zarf's temporary directory (the global
+`--tmpdir` flag) at a sibling of the SBOM output directory and removes it on
+every exit path. Zarf leaves the extraction directory behind when
+verification fails, so that cleanup is what reclaims the space on a rejected
+package. Budget the peak on the filesystem holding `archives/`.
 The nightly `update-rollback` job (air-gapped.yml) keeps all test scratch on
 that filesystem (the test fixtures hardlink the pristine package, which
 requires the same filesystem) and checks free space against this model before

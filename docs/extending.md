@@ -24,7 +24,8 @@
 
 ## Adding apps to the workload clusters
 
-`workload/base/` is an intentionally empty overlay since issue #346 (the ACK
+`workload/base/` is an intentionally empty overlay since issue [#346](https://github.com/polarsquad/krops/issues/346)
+(the ACK
 controllers and their CRs moved to the management cluster). Follow the
 Podinfo pattern in `workload/local-host/`:
 
@@ -38,7 +39,8 @@ Podinfo pattern in `workload/local-host/`:
    up on its next sync.
 
 The Flux that runs on each workload cluster is installed from the shared
-`mgmt/shared/flux-apps/flux-operator/` base (issue #244): the Flux Operator
+`mgmt/shared/flux-apps/flux-operator/` base (issue [#244](https://github.com/polarsquad/krops/issues/244)): the Flux
+Operator
 chart pin lives in that single `HelmChartProxy`, the per-env `addons/flux-apps/`
 kustomizations consume the base, and a base change flows to all four
 environments.
@@ -68,7 +70,7 @@ The Flux registration in `flux-ks.yaml` follows the existing entries:
 in Git, and a `healthChecks` entry naming one CRD the provider installs so
 Flux waits for it.
 
-Contract note: this repo pins CAPI core v1.14.2, which speaks the v1beta2
+Contract note: this repo pins CAPI core v1.14.4, which speaks the v1beta2
 contract and still accepts v1beta1-contract providers until the v1beta1
 removal (tentatively CAPI v1.16, April 2027). Prefer providers that already
 speak v1beta2.
@@ -93,9 +95,9 @@ CAPA is the provider this repo already runs; use it as the template:
 
 ### Azure (CAPZ)
 
-CAPZ v1.27.0 speaks the v1beta1 contract (accepted by CAPI v1.14 until the
-v1beta1 removal) and bundles Azure Service Operator (ASO) v2.19.0, which
-backs the managed-AKS path.
+CAPZ v1.28.1 speaks the v1beta1 contract (accepted by CAPI v1.14 until the
+v1beta1 removal) and bundles Azure Service Operator (ASO), which backs the
+managed-AKS path.
 
 The `azure` environment is the worked example: `mgmt/azure/` (see
 [azure.md](./azure.md)). Reuse it rather than adding CAPZ to `mgmt/aws/`:
@@ -110,14 +112,14 @@ literal final names: kustomize's `namePrefix` does not descend into
 
 ### GCP (CAPG + Config Connector)
 
-CAPG v1.13.1 speaks the v1beta1 contract (accepted by CAPI v1.14 until the
-v1beta1 removal). The worked example is the `gcp` environment: `mgmt/gcp/`
+CAPG v1.13.1-zonal.1 (the zonal fork of v1.13.1) speaks the v1beta1
+contract (accepted by CAPI v1.14 until the v1beta1 removal). The worked example is the `gcp` environment: `mgmt/gcp/`
 (see [gcp.md](./gcp.md)), `europe-north1` with a GKE management cluster
 (`europe-north1-management`) and a GKE workload cluster. Reuse it rather
 than adding CAPG to another environment:
 
 - The provider is `capi-providers/capg-system/providers.yaml`
-  (`InfrastructureProvider gcp` v1.13.1 with `configSecret: capg-variables`;
+  (`InfrastructureProvider gcp` v1.13.1-zonal.1 with `configSecret: capg-variables`;
   GKE and MachinePool are feature gates in the variables, not in the CR).
 - Credentials are one plain `external_account` Secret per consumer
   (`capg-wif-credentials` for CAPG, `kcc-wif-credentials` for Config
@@ -129,7 +131,7 @@ than adding CAPG to another environment:
 - Cloud resources for the workload cluster are reconciled by the
   management cluster's Config Connector (Helm chart via OCIRepository,
   `mgmt/gcp/infrastructure/kcc-operator/`) from
-  `mgmt/gcp/infrastructure/workload-resources/` (issue #560: no second
+  `mgmt/gcp/infrastructure/workload-resources/` (issue [#560](https://github.com/polarsquad/krops/issues/560): no second
   Config Connector on the workload cluster), not by a CAPI add-on.
 - Clusters use `GCPManagedCluster` / `GCPManagedControlPlane` /
   `GCPManagedMachinePool` with the literal GKE `clusterName` kept as-is
@@ -155,13 +157,13 @@ PXE-boot a bare-metal management machine. See the architecture diagram in
      name: talos
      namespace: cabpt-system
    spec:
-     version: "v0.9.0"
+     version: "v0.11.0"
      fetchConfig:
        url: "https://github.com/sidero-community/cluster-api-bootstrap-provider-talos/releases"
    ```
 
    The control plane provider is the same shape
-   (`cacppt-system/provider.yaml`: ControlPlaneProvider `talos` v0.9.0).
+   (`cacppt-system/provider.yaml`: ControlPlaneProvider `talos` v0.11.1).
 2. Set `fetchConfig.url` explicitly to the
    [sidero-community](https://github.com/sidero-community) releases: the CAPI
    operator's embedded clusterctl defaults resolve `talos` to the archived

@@ -5,14 +5,15 @@ CAPG builds a GKE management cluster, and the pivot moves the management
 objects into it. The management cluster's Config Connector (KCC)
 reconciles the GCP workload resources (PSA range, bucket, Cloud SQL,
 reader GSA) from
-`mgmt/gcp/infrastructure/workload-resources/` (issue #560: the workload
+`mgmt/gcp/infrastructure/workload-resources/` (issue [#560](https://github.com/polarsquad/krops/issues/560): the
+workload
 clusters no longer run their own Config Connector).
 
 | AWS (`aws`) | Azure (`azure`) | GCP (`gcp`) |
 |---|---|---|
-| CAPA, `AWSManagedControlPlane` | CAPZ, `AzureASOManagedControlPlane` | CAPG v1.13.1-zonal.1 (fork, #641), `GCPManagedControlPlane` (GKE) |
-| ACK controllers on the management cluster only (issue #346) | ASO bundled by CAPZ on the management cluster only (workload release removed, issue #559) | Config Connector (KCC 1.158.0) on the management cluster only (issue #560) |
-| Static SOPS credentials on the management cluster (no EKS Pod Identity since issue #346) | Entra Workload Identity | Workload Identity Federation (WIF pool `krops`) |
+| CAPA, `AWSManagedControlPlane` | CAPZ, `AzureASOManagedControlPlane` | CAPG v1.13.1-zonal.1 (fork, [#641](https://github.com/polarsquad/krops/issues/641)), `GCPManagedControlPlane` (GKE) |
+| ACK controllers on the management cluster only (issue [#346](https://github.com/polarsquad/krops/issues/346)) | ASO bundled by CAPZ on the management cluster only (workload release removed, issue [#559](https://github.com/polarsquad/krops/issues/559)) | Config Connector (KCC 1.162.0) on the management cluster only (issue [#560](https://github.com/polarsquad/krops/issues/560)) |
+| Static SOPS credentials on the management cluster (no EKS Pod Identity since issue [#346](https://github.com/polarsquad/krops/issues/346)) | Entra Workload Identity | Workload Identity Federation (WIF pool `krops`) |
 | S3 bucket | Storage account + blob container | Storage bucket (versioning, uniform access, PAP) |
 | RDS PostgreSQL | PostgreSQL Flexible Server | Cloud SQL (private IP, IAM auth) |
 | IAM reader role | none yet (follow-up) | `krops-reader` GSA + per-cluster reader GSA |
@@ -49,7 +50,7 @@ clusters no longer run their own Config Connector).
   ```
 
   It prints the values to commit; nothing it prints is secret (no service
-  account key is ever created, issue #72).
+  account key is ever created, issue [#72](https://github.com/polarsquad/krops/issues/72)).
 
 ## Commit the identifiers
 
@@ -91,7 +92,8 @@ restricted by `attributeCondition` to exactly those two service accounts.
   impersonated `krops-capg` GSA. CAPG v1.13.1's kubeconfig-token path reads
   it to call iamcredentials GenerateAccessToken (self-impersonation,
   authorized by the existing project-level
-  `roles/iam.serviceAccountTokenCreator` grant on `krops-capg`, issue #642).
+  `roles/iam.serviceAccountTokenCreator` grant on `krops-capg`, issue
+  [#642](https://github.com/polarsquad/krops/issues/642)).
   The token exchange itself ignores the field, so the design stays keyless.
   It becomes redundant once CAPG ships the upstream fix
   (kubernetes-sigs/cluster-api-provider-gcp@ef84466ae182, expected v1.14.0)
@@ -141,7 +143,8 @@ cert-manager, capi-operator, capi-system, capg-system (health checks wait
 for the GCPManaged* CRDs), caaph-system, kcc-operator (waits for the
 operator StatefulSet), kcc (the `cnrm-system` ConfigConnector), kcc-identity
 (the `krops` pool, `mgmt` provider and GSA grants, managed by KCC),
-workload-resources (the per-workload-cluster cloud resources, issue #560:
+workload-resources (the per-workload-cluster cloud resources, issue
+[#560](https://github.com/polarsquad/krops/issues/560):
 networking (Private Service Access), storage (bucket), postgres (Cloud
 SQL, depends on networking), iam (per-cluster reader), all depending on
 kcc-identity), europe-north1 (clusters), flux-apps. The `kcc` and
@@ -150,16 +153,17 @@ kcc-identity), europe-north1 (clusters), flux-apps. The `kcc` and
 once and succeeds on the 2-minute retry.
 
 Workload cluster: Flux only, ready for a future application workload
-(its gcp-base root is intentionally empty, issue #560).
+(its gcp-base root is intentionally empty, issue [#560](https://github.com/polarsquad/krops/issues/560)).
 
 ## Upgrading CAPG and the Config Connector operator
 
 CAPG is pinned to the fork release `shrinedogg/cluster-api-provider-gcp`
 v1.13.1-zonal.1 (fetched via `fetchConfig`), not upstream: upstream
 resolves node pools against the zone-stripped regional path, so node pools
-of the zonal clusters never converge (#641). Re-point at upstream once a
+of the zonal clusters never converge ([#641](https://github.com/polarsquad/krops/issues/641)). Re-point at upstream
+once a
 release there includes the zonal node-pool fix (retirement tracked in
-issue #656).
+issue [#656](https://github.com/polarsquad/krops/issues/656)).
 
 CAPG minors: merge one at a time and let the management cluster settle
 before the next (GKE and MachinePool are feature-gated, see

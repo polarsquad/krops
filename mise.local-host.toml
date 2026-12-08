@@ -16,8 +16,9 @@ OCI_TAG="${OCI_TAG:-latest}"
 OCI_URL="oci://${REGISTRY_HOST}:${REGISTRY_PORT}/${OCI_REPOSITORY}:${OCI_TAG}"
 OCI_MGMT_SOURCE_PATH="mgmt/local-host"
 OCI_WORKLOAD_SOURCE_PATH="workload/local-host"
+OCI_MGMT_SHARED_SOURCE_PATH="mgmt/shared"
 
-for source_path in "$OCI_MGMT_SOURCE_PATH" "$OCI_WORKLOAD_SOURCE_PATH"; do
+for source_path in "$OCI_MGMT_SOURCE_PATH" "$OCI_MGMT_SHARED_SOURCE_PATH" "$OCI_WORKLOAD_SOURCE_PATH"; do
   if [ ! -d "$source_path" ]; then
     echo "ERROR: OCI source directory does not exist: $source_path" >&2
     exit 1
@@ -58,9 +59,10 @@ cleanup_artifact_root() {
 trap cleanup_artifact_root EXIT
 mkdir -p "$ARTIFACT_ROOT/mgmt" "$ARTIFACT_ROOT/workload"
 cp -R "$OCI_MGMT_SOURCE_PATH" "$ARTIFACT_ROOT/mgmt/local-host"
+cp -R "$OCI_MGMT_SHARED_SOURCE_PATH" "$ARTIFACT_ROOT/mgmt/shared"
 cp -R "$OCI_WORKLOAD_SOURCE_PATH" "$ARTIFACT_ROOT/workload/local-host"
 
-echo "==> Packaging mgmt/local-host and workload/local-host"
+echo "==> Packaging mgmt/local-host, mgmt/shared and workload/local-host"
 echo "==> Pushing ${OCI_URL}"
 flux push artifact "$OCI_URL" \
   --path="$ARTIFACT_ROOT" \

@@ -859,6 +859,12 @@ FluxInstance on `local-workload`; that instance reconciles
 `workload/local-host/` from the same OCI artifact. CAPD is intended for local
 development and testing, not production.
 
+A default-deny egress runner (#729) needs `ghcr.io`, `quay.io`,
+`registry.k8s.io`, and `docker.io` reachable for the images this path pulls.
+The CAPD manager image comes from the org mirror
+`ghcr.io/polarsquad/krops-mirror-capd-manager`, not gcr.io (#842), so gcr.io
+does not need to be on the allowlist.
+
 Together, these stages make `local-host` an end-to-end environment: one command
 bootstraps the management control plane, publishes and reconciles the OCI
 configuration, provisions a workload cluster through CAPI, installs a distinct

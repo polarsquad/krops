@@ -11,3 +11,8 @@ spec:
       - name: manager
         args:
           "--feature-gates": "ClusterTopology=true"
+        # Upstream ships gcr.io/k8s-staging-cluster-api/capd-manager, which
+        # egress-restricted runners cannot reach (#842). Same image from the
+        # org mirror; the tag must track spec.version.
+        # renovate: datasource=docker depName=ghcr.io/polarsquad/krops-mirror-capd-manager
+        imageUrl: ghcr.io/polarsquad/krops-mirror-capd-manager:v1.14.4@sha256:42e1b35636703a83a375b0c17daeafaf2582beae3b7aa74bc2d28355f35a2fff

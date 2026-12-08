@@ -381,6 +381,16 @@
       "extractVersionTemplate": "^v(?<version>.+)",
       "autoReplaceStringTemplate": "  version: \"v{{newValue}}\""
     },
+    {
+      "customType": "regex",
+      "description": "CAPD manager image mirror pin for egress-restricted runners (issue #842)",
+      "managerFilePatterns": [
+        "/(^|/)mgmt/local-host/capi-providers/capd-system/provider\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z0-9-]+) depName=(?<depName>\\S+)\\n\\s+imageUrl: [\"]?(?<depName2>[^\\s\"@]+):(?<currentValue>[^\\s\"@]+)@sha256:(?<currentDigest>[a-f0-9]{64})[\"]?"
+      ]
+    },
     // ── kind node images ─────────────────────────────────────────────────
     {
       "customType": "regex",
@@ -640,7 +650,8 @@
         "shrinedogg/cluster-api-provider-gcp",
         "/^registry\\.k8s\\.io/cluster-api//",
         "/^registry\\.k8s\\.io/cluster-api-helm//",
-        "/^gcr\\.io/k8s-staging-cluster-api//"
+        "/^gcr\\.io/k8s-staging-cluster-api//",
+        "ghcr.io/polarsquad/krops-mirror-capd-manager"
       ],
       "groupName": "cluster-api"
     },

@@ -7,7 +7,9 @@ bug this widening fixed) or over-matching (an unrelated docker image, or
 CAPZ's one-minor-at-a-time override, gets pulled in by accident).
 """
 
+import re
 import unittest
+from pathlib import Path
 
 from renovate_harness import apply_package_rules
 
@@ -25,6 +27,7 @@ class ClusterApiGroupingTest(unittest.TestCase):
             ("registry.k8s.io/cluster-api/kubeadm-bootstrap-controller", "docker", True),
             ("registry.k8s.io/cluster-api/kubeadm-control-plane-controller", "docker", True),
             ("gcr.io/k8s-staging-cluster-api/capd-manager", "docker", True),
+            ("ghcr.io/polarsquad/krops-mirror-capd-manager", "docker", True),
             ("registry.k8s.io/cluster-api-helm/cluster-api-helm-controller", "docker", True),
             # must NOT join: CAPZ's one-minor-at-a-time override takes precedence
             ("kubernetes-sigs/cluster-api-provider-azure", "github-releases", False),
@@ -49,6 +52,31 @@ class ClusterApiGroupingTest(unittest.TestCase):
         for case, result in zip(cases, results):
             with self.subTest(dependency=case[:2]):
                 self.assertEqual(result["groupName"] == "cluster-api", case[2])
+
+    def test_capd_mirror_pin_tracks_the_provider_version(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        provider = (
+            repo_root / "mgmt/local-host/capi-providers/capd-system/provider.yaml"
+        )
+        text = provider.read_text(encoding="utf-8")
+        versions = re.findall(r'^\s{2}version: "v([^"]+)"', text, re.MULTILINE)
+        self.assertEqual(len(versions), 1, "expected exactly one spec.version pin")
+        pins = re.findall(
+            r'imageUrl: ([^\s"@]+):([^\s"@]+)@sha256:([a-f0-9]{64})',
+            text,
+        )
+        self.assertEqual(len(pins), 1, "expected exactly one imageUrl mirror pin")
+        repo, tag, _digest = pins[0]
+        self.assertFalse(
+            repo.startswith("gcr.io/"),
+            f"capd-manager pin points at gcr.io ({repo}); "
+            "egress-restricted runners cannot reach it (#842)",
+        )
+        self.assertEqual(
+            tag,
+            "v" + versions[0],
+            "mirror tag must track spec.version (#842)",
+        )
 
 
 if __name__ == "__main__":

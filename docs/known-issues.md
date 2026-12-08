@@ -260,6 +260,28 @@ values: `open`, `mitigated`, `upstream-tracked`, `fixed in <PR>`.
 - **Workaround / status**: follow-up; no dedicated issue tracks them yet.
 - **Status**: open
 
+## Local-host
+
+### flux-apps health check fails on a stale kustomize-controller discovery cache
+
+- **What**: the `flux-apps` Kustomization health check times out with
+  `no matches for kind "HelmChartProxy"` while every applied resource is
+  Ready.
+- **Where it bites**: local-host, bootstrap Step 5 (the flux-apps readiness
+  wait; seen twice at 10m in the 2026-12-07 e2e run).
+- **Why**: CRD ordering: the FluxInstance tree installs the flux controllers
+  before the CAAPH CRDs land, so the kustomize-controller pod predates the
+  CRD and its API discovery cache never learns the kind
+  ([#843](https://github.com/polarsquad/krops/issues/843)).
+- **Workaround / status**: Step 5 of both bootstrap paths waits for the
+  `caaph-system` Kustomization to be Ready, then restarts
+  `kustomize-controller` once to refresh the discovery cache; the verified
+  manual fix is:
+  `kubectl -n flux-system rollout restart deploy/kustomize-controller`.
+  A rerun against an already-Ready `flux-apps` skips the restart.
+- **Status**: mitigated (remove this entry once a live local-host run
+  reaches flux-apps Ready without a manual restart)
+
 ## Air-gapped (local-host)
 
 Source for all entries in this section: the

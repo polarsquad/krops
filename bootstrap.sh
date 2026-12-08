@@ -194,6 +194,43 @@ if [ "$PROFILE" = local-host ]; then
     sleep 2
   done
 
+  reconcile_caaph_discovery_attempts=0
+  until kubectl get kustomization caaph-system \
+      --namespace flux-system >/dev/null 2>&1; do
+    reconcile_caaph_discovery_attempts=$((reconcile_caaph_discovery_attempts + 1))
+    if [ "$reconcile_caaph_discovery_attempts" -ge 60 ]; then
+      echo "ERROR: caaph-system Kustomization was not created within 2 minutes" >&2
+      flux get kustomizations
+      exit 1
+    fi
+    sleep 2
+  done
+
+  # CRD-ordering guard (issue #843): kustomize-controller started before the
+  # CAAPH CRD landed, so its API discovery cache predates the kind and the
+  # flux-apps health check cannot resolve HelmChartProxy; restarting the
+  # controller is the verified fix. The 5s Ready probe first keeps a rerun
+  # against an already-Ready flux-apps from restarting a healthy controller.
+  if ! kubectl wait kustomization/flux-apps \
+      --namespace flux-system \
+      --for=condition=Ready \
+      --timeout=5s >/dev/null 2>&1; then
+    if ! kubectl wait kustomization/caaph-system \
+        --namespace flux-system \
+        --for=condition=Ready \
+        --timeout="$LOCAL_RECONCILE_TIMEOUT"; then
+      echo "ERROR: caaph-system Kustomization did not become ready within ${LOCAL_RECONCILE_TIMEOUT}" >&2
+      flux get kustomizations
+      exit 1
+    fi
+    echo ">>> Restarting kustomize-controller to refresh its API discovery cache (issue #843)"
+    kubectl --namespace flux-system \
+      rollout restart deployment/kustomize-controller
+    kubectl --namespace flux-system \
+      rollout status deployment/kustomize-controller \
+      --timeout="$LOCAL_RECONCILE_TIMEOUT"
+  fi
+
   echo ">>> Waiting until the local workload cluster and Flux addons are ready..."
 
   if ! kubectl wait kustomization/flux-apps \

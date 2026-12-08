@@ -995,9 +995,13 @@ The management cluster needs access to the container-engine socket, which
 the bootstrap mounts automatically.
 
 Local-host bootstrap first waits for the management `flux-apps` Kustomization
-without printing transient `Unknown` status rows. After `flux-apps` becomes
-Ready, it connects to `local-workload`, streams the workload Flux controller
-error logs, and returns after the workload root Kustomization becomes Ready.
+without printing transient `Unknown` status rows. Before that wait, the
+bootstrap waits for `caaph-system` to be Ready and restarts
+`kustomize-controller` once so its API discovery cache sees the CAAPH CRD
+(issue #843), skipping the restart when `flux-apps` is already Ready. After
+`flux-apps` becomes Ready, it connects to `local-workload`, streams the
+workload Flux controller error logs, and returns after the workload root
+Kustomization becomes Ready.
 Filtering the workload stream to errors avoids showing normal startup retries
 and advisory messages as apparent failures. Each readiness wait defaults to 15
 minutes and can be changed with `LOCAL_RECONCILE_TIMEOUT` in a raw container

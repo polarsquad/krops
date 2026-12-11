@@ -99,8 +99,8 @@ def run_args(argv: list) -> list:
     return runs[-1]
 
 
-def has_label_disable(args: list) -> bool:
-    return any(
+def label_disable_count(args: list) -> int:
+    return sum(
         a == "--security-opt" and i + 1 < len(args) and args[i + 1] == "label=disable"
         for i, a in enumerate(args)
     )
@@ -110,15 +110,15 @@ def test_podman_disables_selinux_labels_before_the_image() -> None:
     # SELinux-enforcing Podman hosts (podman machine, Fedora) deny the
     # toolbox the mounted engine socket unless labelling is disabled.
     args = run_args(run_once({}, engine="podman")[0])
-    if not has_label_disable(args):
-        raise AssertionError(f"podman run must pass --security-opt label=disable: {args}")
+    if label_disable_count(args) != 1:
+        raise AssertionError(f"podman run must pass --security-opt label=disable once: {args}")
     if args.index("--security-opt") > args.index("krops-toolbox:test"):
         raise AssertionError(f"--security-opt must precede the image: {args}")
 
 
 def test_docker_run_has_no_selinux_override() -> None:
     args = run_args(run_once({})[0])
-    if has_label_disable(args):
+    if label_disable_count(args):
         raise AssertionError(f"docker run must not change SELinux labelling: {args}")
 
 

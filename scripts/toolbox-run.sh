@@ -302,7 +302,7 @@ if [ -t 0 ] && [ -t 1 ]; then
   TTY_ARGS=(-it)
 fi
 
-# SELinux-enforcing Podman hosts (every `podman machine` VM, Fedora and RHEL)
+# SELinux-enforcing Podman hosts (the macOS `podman machine` VM, Fedora, RHEL)
 # deny a labelled container access to the mounted engine socket, even as
 # root; the CLI then finds no engine. Disable labelling for the toolbox only.
 # A no-op where SELinux is off.

@@ -428,3 +428,23 @@ by the registry; this section is the canonical copy of its entries).
 - **Workaround / status**: tracked in
   [#612](https://github.com/polarsquad/krops/issues/612).
 - **Status**: open
+
+### Podman on macOS needs a rootful podman machine
+
+- **What**: with a rootless `podman machine` (the Podman default),
+  `scripts/toolbox-run.sh` exits before pulling the toolbox image with
+  "The Podman connection is rootless; krops on macOS needs a rootful one".
+  Before the check, the run failed after the pull with
+  `statfs /run/podman/podman.sock: permission denied`.
+- **Where it bites**: every environment run through the toolbox from macOS
+  with Podman, at bootstrap, pivot, and teardown.
+- **Why**: platform constraint. On macOS the wrapper mounts the rootful
+  socket `/run/podman/podman.sock` inside the Podman VM, where kind's
+  `extraMounts` also resolve, and the VM's unprivileged user cannot access
+  it. Source: [#851](https://github.com/polarsquad/krops/issues/851).
+- **Workaround / status**: make the machine rootful
+  (`podman machine stop`, `podman machine set --rootful`,
+  `podman machine start`), or run with
+  `CONTAINER_CONNECTION=podman-machine-default-root`. The wrapper's error
+  names both.
+- **Status**: mitigated

@@ -250,7 +250,10 @@ def test_detection_exports_container_engine() -> None:
             "esac\n"
             # Anything else is a run invocation
             'for a in "$@"; do echo "$a" >> ' + str(argv_log) + "; done\n"
-            "env >> " + str(env_log) + "\n"
+            # Record only CONTAINER_ENGINE, never the whole environment: the
+            # inherited env can carry secrets, and this log is read back into
+            # an assertion message on failure.
+            'echo "CONTAINER_ENGINE=${CONTAINER_ENGINE}" >> ' + str(env_log) + "\n"
             "exit 0\n"
         )
         os.chmod(bin_dir / "podman", 0o755)

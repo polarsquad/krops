@@ -72,8 +72,8 @@ def runs(invocations):
 
 def test_macos_rootless_fails_early_with_fix() -> None:
     invocations, rc, stderr = run_once("Darwin", "true")
-    if rc == 0:
-        raise AssertionError("rootless podman on macOS must fail")
+    if rc != 1:
+        raise AssertionError(f"rootless podman on macOS must exit 1: rc={rc}")
     if runs(invocations):
         raise AssertionError(f"must not reach podman run: {invocations}")
     for needle in ("rootless", "podman machine set --rootful", "CONTAINER_CONNECTION"):

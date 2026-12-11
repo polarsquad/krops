@@ -159,7 +159,7 @@ pins together with their declarative counterparts. See
 | `KROPS_REGISTRY_NAME` | config value `krops-registry` | Local-host registry container name for the run (concurrent runs on one host, #640) |
 | `REGISTRY_READY_RETRIES` | `120` | Local-host registry readiness attempts |
 | `LOCAL_RECONCILE_TIMEOUT` | `15m` | Local-host management and workload reconciliation waits |
-| `CONTAINER_ENGINE` | auto-detect Docker, then Podman | kind and registry engine |
+| `CONTAINER_ENGINE` | auto-detect Docker, then Podman | kind and registry engine; `toolbox-run.sh` exports the detected engine into the toolbox container so the CLI reuses it instead of re-detecting (#853) |
 | `GIT_REPO_URL` | required for GitHub-synced environments (`aws`, `local-talos`, `azure`, `gcp`) | Management Flux Git source |
 | `GITHUB_TOKEN` | required for GitHub-synced environments (`aws`, `local-talos`, `azure`, `gcp`) | PAT with read access to the repository |
 | `GITHUB_USER` | `git` | Basic-auth username paired with the PAT |

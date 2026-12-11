@@ -208,15 +208,16 @@ case "$CONTAINER_ENGINE" in
        [ "$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" = true ]; then
       cat >&2 <<'EOF'
 ERROR: The Podman connection is rootless; krops on macOS needs a rootful one.
-  The toolbox mounts the rootful socket (/run/podman/podman.sock) inside the
-  Podman VM, which a rootless connection cannot access.
+  The toolbox mounts the rootful socket /run/podman/podman.sock; Podman
+  resolves that path inside the VM, where a rootless connection cannot
+  access it.
   Fix (restarts the VM; rootful has separate image/container storage):
     podman machine stop
     podman machine set --rootful
     podman machine start
-  Or, without changing the machine, use its root connection for this run:
+  Or, without changing the machine, use its root connection for this run.
+  Find it with `podman system connection list` (named <machine>-root), e.g.:
     CONTAINER_CONNECTION=podman-machine-default-root scripts/toolbox-run.sh ...
-  (list connections with: podman system connection list)
 EOF
       exit 1
     fi

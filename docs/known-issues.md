@@ -438,13 +438,15 @@ by the registry; this section is the canonical copy of its entries).
   `statfs /run/podman/podman.sock: permission denied`.
 - **Where it bites**: every environment run through the toolbox from macOS
   with Podman, at bootstrap, pivot, and teardown.
-- **Why**: platform constraint. On macOS the wrapper mounts the rootful
-  socket `/run/podman/podman.sock` inside the Podman VM, where kind's
-  `extraMounts` also resolve, and the VM's unprivileged user cannot access
-  it. Source: [#851](https://github.com/polarsquad/krops/issues/851).
+- **Why**: platform constraint. On macOS the wrapper bind-mounts the rootful
+  socket `/run/podman/podman.sock` into the toolbox. Podman resolves that
+  source path inside the Podman VM (as it does kind's `extraMounts`), and a
+  rootless connection runs as the VM's unprivileged user, which cannot
+  access it. Source: [#851](https://github.com/polarsquad/krops/issues/851).
 - **Workaround / status**: make the machine rootful
   (`podman machine stop`, `podman machine set --rootful`,
-  `podman machine start`), or run with
-  `CONTAINER_CONNECTION=podman-machine-default-root`. The wrapper's error
+  `podman machine start`), or run with the machine's root connection, for
+  example `CONTAINER_CONNECTION=podman-machine-default-root` (see
+  `podman system connection list`). The wrapper's error
   names both.
 - **Status**: mitigated

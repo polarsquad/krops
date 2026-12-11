@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """toolbox-run.sh on macOS mounts the rootful Podman socket
-(/run/podman/podman.sock) inside the Podman VM. A rootless connection cannot
-access it and the run fails late with an opaque "statfs ...: permission
+(/run/podman/podman.sock), a path Podman resolves inside the VM. A rootless
+connection cannot access it and the run fails late with an opaque "statfs ...: permission
 denied". The wrapper must detect a rootless connection on macOS and fail
 before pulling or running, naming the fix. Rootful macOS connections and
 rootless Linux (where the reported socket is mounted as-is) must proceed."""

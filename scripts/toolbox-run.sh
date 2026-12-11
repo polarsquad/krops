@@ -302,6 +302,15 @@ if [ -t 0 ] && [ -t 1 ]; then
   TTY_ARGS=(-it)
 fi
 
+# SELinux-enforcing Podman hosts (the macOS `podman machine` VM, Fedora, RHEL)
+# deny a labelled container access to the mounted engine socket, even as
+# root; the CLI then finds no engine. Disable labelling for the toolbox only.
+# A no-op where SELinux is off.
+SECURITY_ARGS=()
+if [ "$CONTAINER_ENGINE" = podman ]; then
+  SECURITY_ARGS=(--security-opt label=disable)
+fi
+
 # The lifecycle command: bootstrap/pivot rerun the CLI (reruns are safe and
 # resume; bootstrap's default exit pivots), teardown uses the subcommand.
 case "$LIFECYCLE" in
@@ -312,6 +321,7 @@ case "$LIFECYCLE" in
 esac
 
 exec "$CONTAINER_ENGINE" run --rm ${TTY_ARGS[@]+"${TTY_ARGS[@]}"} \
+  ${SECURITY_ARGS[@]+"${SECURITY_ARGS[@]}"} \
   -v "$REPO_ROOT:/workspace" \
   -v "$REPO_ROOT/.kube:/root/.kube" \
   -v "$SOCK_SOURCE:/var/run/docker.sock" \

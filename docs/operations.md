@@ -83,7 +83,12 @@ the same Git source, PAT, and age key, but no AWS credentials.
 
 Podman socket locations differ across rootful Linux, rootless Linux, and
 `podman machine`. Use the checked-in wrapper to resolve the host mount and the
-socket path seen by the daemon:
+socket path seen by the daemon. With Podman it also passes
+`--security-opt label=disable`: SELinux-enforcing hosts, such as the
+`podman machine` VM on macOS, otherwise deny the toolbox the mounted socket,
+and the CLI reports that no container engine is running. A raw `podman run`
+needs the same flag; the `exec` line in `scripts/toolbox-run.sh` shows the
+full set of mounts and environment.
 
 ```sh
 TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh bootstrap local-host

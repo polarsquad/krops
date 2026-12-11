@@ -96,8 +96,9 @@ Requirements:
 
 - Mise 2026.10.3 or newer. Older versions fail on the pinned tool
   definitions (see `min_version` in `mise.toml`).
-- Docker, or Podman 5.5+. kind creates clusters through the mounted engine
-  socket.
+- Docker, or Podman 5.5+ (on macOS, a rootful `podman machine`; see
+  [Known issues](docs/known-issues.md#podman-on-macos-needs-a-rootful-podman-machine)).
+  kind creates clusters through the mounted engine socket.
 - Rust via rustup only when building `bootstrap-rs/` outside the image; the
   pin is `bootstrap-rs/rust-toolchain.toml`.
 - Node 24 or newer only for the Renovate tests and dry-run

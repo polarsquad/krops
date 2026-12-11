@@ -75,7 +75,8 @@ assumes familiarity with cluster administration.
 ## Quickstart
 
 You can test the entire workflow on your local machine in a few minutes. You
-need only a container engine: Docker, or Podman 5.5+. The `krops-toolbox`
+need only a container engine: Docker, or Podman 5.5+ (on macOS, a rootful
+`podman machine`: `podman machine set --rootful`). The `krops-toolbox`
 container carries every required lifecycle tool, so nothing else needs to be
 installed on your host.
 

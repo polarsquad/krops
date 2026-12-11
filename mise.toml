@@ -72,6 +72,11 @@ if ! python3 tests/test-toolbox-run-pull.py; then
   echo "    FAILED: toolbox-run.sh image refresh" >&2
   fail=1
 fi
+echo "==> toolbox-run.sh rejects rootless Podman on macOS with a fix"
+if ! python3 tests/test-toolbox-run-podman-rootless.py; then
+  echo "    FAILED: toolbox-run.sh podman rootless check" >&2
+  fail=1
+fi
 echo "==> OCI publication from linked worktrees"
 if ! python3 tests/test-oci-push-worktree.py; then
   echo "    FAILED: OCI worktree publication" >&2

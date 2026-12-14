@@ -13,7 +13,8 @@ lifecycle run never downloads tools at runtime: the pinned tool layer is
 preinstalled, and a task that touches a dev-only pin fails loudly on the
 missing tool instead of fetching it.
 The host needs the repository checkout and a running Docker engine or Podman
-5.5+.
+5.5+. On macOS the `podman machine` must be rootful; see
+[Known issues](./known-issues.md#podman-on-macos-needs-a-rootful-podman-machine).
 
 The toolbox image is published to `ghcr.io/polarsquad/krops-toolbox` for
 Linux amd64 and arm64 as `X.Y.Z`, `X.Y`, and stable `latest`, signed with

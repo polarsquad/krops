@@ -201,6 +201,26 @@ case "$CONTAINER_ENGINE" in
       Darwin:*) ENGINE_SOCK_IN=/run/podman/podman.sock ;;
       *)       ENGINE_SOCK_IN="$SOCK_SOURCE" ;;
     esac
+    # On macOS that rootful socket only exists for a rootful connection; a
+    # rootless one fails late with an opaque "statfs ...: permission denied"
+    # when the run mounts it. Fail early with the fix instead.
+    if [ "$(uname -s)" = Darwin ] &&
+       [ "$(podman info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" = true ]; then
+      cat >&2 <<'EOF'
+ERROR: The Podman connection is rootless; krops on macOS needs a rootful one.
+  The toolbox mounts the rootful socket /run/podman/podman.sock; Podman
+  resolves that path inside the VM, where a rootless connection cannot
+  access it.
+  Fix (restarts the VM; rootful has separate image/container storage):
+    podman machine stop
+    podman machine set --rootful
+    podman machine start
+  Or, without changing the machine, use its root connection for this run.
+  Find it with `podman system connection list` (named <machine>-root), e.g.:
+    CONTAINER_CONNECTION=podman-machine-default-root scripts/toolbox-run.sh ...
+EOF
+      exit 1
+    fi
     ;;
   *)
     echo "ERROR: Unsupported CONTAINER_ENGINE '${CONTAINER_ENGINE}' (expected docker or podman)" >&2

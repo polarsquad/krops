@@ -181,6 +181,7 @@ if [ -z "${CONTAINER_ENGINE:-}" ]; then
     exit 1
   fi
 fi
+export CONTAINER_ENGINE
 
 # ── Socket resolution: mount source (host side) vs ENGINE_SOCK (daemon side) ──
 case "$CONTAINER_ENGINE" in

@@ -39,7 +39,7 @@ ARG TARGETARCH
 # (static build) provides the podman provider path kind and krops-bootstrap
 # exec (CONTAINER_ENGINE=podman); it talks to the host socket the run
 # invocation mounts.
-# renovate: datasource=github-releases depName=containers/podman extractVersion=^v(?<version>.+) versioning=semver
+# renovate: datasource=github-releases depName=podman-container-tools/podman extractVersion=^v(?<version>.+) versioning=semver
 ARG PODMAN_VERSION=6.2.1
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -61,7 +61,7 @@ RUN apt-get update \
     && curl -fsSL "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/${MISE_ASSET}" \
          -o /usr/local/bin/mise \
     && chmod +x /usr/local/bin/mise \
-    && curl -fsSL "https://github.com/containers/podman/releases/download/v${PODMAN_VERSION}/podman-remote-static-linux_${TARGETARCH}.tar.gz" \
+    && curl -fsSL "https://github.com/podman-container-tools/podman/releases/download/v${PODMAN_VERSION}/podman-remote-static-linux_${TARGETARCH}.tar.gz" \
          | tar -xz -C /tmp --strip-components=1 "bin/podman-remote-static-linux_${TARGETARCH}" \
     && mv "/tmp/podman-remote-static-linux_${TARGETARCH}" /usr/local/bin/podman \
     && chmod +x /usr/local/bin/podman

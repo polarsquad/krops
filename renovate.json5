@@ -181,7 +181,7 @@
       "description": "toolbox image: podman remote client pin (issue #104)",
       "managerFilePatterns": ["bootstrap-rs/Dockerfile"],
       "matchStrings": ["ARG PODMAN_VERSION=(?<currentValue>[0-9][^\\s]*)"],
-      "depNameTemplate": "containers/podman",
+      "depNameTemplate": "podman-container-tools/podman",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.+)",
       "autoReplaceStringTemplate": "ARG PODMAN_VERSION={{newValue}}"

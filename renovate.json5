@@ -697,6 +697,12 @@
       "groupName": "platform-charts"
     },
     {
+      "description": "Group every pin of the Docker distribution registry image. See docs/dependencies.md#managed-surfaces.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/^(?:(?:index\\.)?docker\\.io\\/)?(?:library\\/)?registry$/"],
+      "groupName": "registry"
+    },
+    {
       // The CI digest-pinning job installs and runs the pinned Renovate CLI,
       // and renovate 44.x declares engines node ^24.11.0, so a 26.x node pin
       // would move the job's runner environment outside the supported range

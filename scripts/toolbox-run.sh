@@ -180,6 +180,27 @@ if [ -z "${CONTAINER_ENGINE:-}" ]; then
     echo "ERROR: No running container engine found (tried docker and podman)" >&2
     exit 1
   fi
+else
+  # A preset engine skips detection, so check it here: the socket lookup
+  # below discards the engine's error and set -e then exits silently (#856).
+  case "$CONTAINER_ENGINE" in
+    docker|podman) ;;
+    *)
+      echo "ERROR: Unsupported CONTAINER_ENGINE '${CONTAINER_ENGINE}' (expected docker or podman)" >&2
+      exit 1
+      ;;
+  esac
+  engine_hint="Install or start ${CONTAINER_ENGINE}, or unset CONTAINER_ENGINE (environment or .env) to auto-detect."
+  if ! command -v "$CONTAINER_ENGINE" >/dev/null 2>&1; then
+    printf 'ERROR: CONTAINER_ENGINE=%s, but %s is not in PATH.\n  %s\n' \
+      "$CONTAINER_ENGINE" "$CONTAINER_ENGINE" "$engine_hint" >&2
+    exit 1
+  fi
+  if ! engine_err="$("$CONTAINER_ENGINE" info 2>&1 >/dev/null)"; then
+    printf 'ERROR: CONTAINER_ENGINE=%s, but "%s info" failed:\n%s\n  %s\n' \
+      "$CONTAINER_ENGINE" "$CONTAINER_ENGINE" "$engine_err" "$engine_hint" >&2
+    exit 1
+  fi
 fi
 export CONTAINER_ENGINE
 
@@ -222,10 +243,6 @@ ERROR: The Podman connection is rootless; krops on macOS needs a rootful one.
 EOF
       exit 1
     fi
-    ;;
-  *)
-    echo "ERROR: Unsupported CONTAINER_ENGINE '${CONTAINER_ENGINE}' (expected docker or podman)" >&2
-    exit 1
     ;;
 esac
 

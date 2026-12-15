@@ -77,6 +77,11 @@ if ! python3 tests/test-toolbox-run-podman-rootless.py; then
   echo "    FAILED: toolbox-run.sh podman rootless check" >&2
   fail=1
 fi
+echo "==> toolbox-run.sh reports an unreachable preset engine (#856)"
+if ! python3 tests/test-toolbox-run-preset-engine.py; then
+  echo "    FAILED: toolbox-run.sh preset engine check" >&2
+  fail=1
+fi
 echo "==> OCI publication from linked worktrees"
 if ! python3 tests/test-oci-push-worktree.py; then
   echo "    FAILED: OCI worktree publication" >&2

@@ -197,6 +197,7 @@ jobs:
           python3 tests/test-toolbox-run-exec.py
           python3 tests/test-toolbox-run-pull.py
           python3 tests/test-toolbox-run-podman-rootless.py
+          python3 tests/test-toolbox-run-preset-engine.py
           python3 tests/test-toolbox-run-env-precedence.py --require-mise
           python3 tests/test-oci-push-worktree.py
           python3 tests/test-toolbox-run-azure-session.py

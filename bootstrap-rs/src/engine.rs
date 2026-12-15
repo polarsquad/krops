@@ -182,6 +182,7 @@ pub(crate) async fn toolbox_leave_kind_network(cfg: &Config, engine: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::wait_until_executable;
 
     /// Serializes every test in this module. `ensure_toolbox_container_host`
     /// mutates the process-wide `CONTAINER_HOST` env var, and `setenv`
@@ -211,22 +212,6 @@ mod tests {
         }
         wait_until_executable(&bin);
         bin.to_string_lossy().into_owned()
-    }
-
-    /// A parallel test's fork can briefly inherit our write fd, making exec
-    /// fail with ETXTBSY; run the no-op probe until it succeeds.
-    fn wait_until_executable(bin: &std::path::Path) {
-        for _ in 0..200 {
-            match std::process::Command::new(bin)
-                .env("STUB_PROBE", "1")
-                .status()
-            {
-                Err(e) if e.raw_os_error() == Some(26) => {
-                    std::thread::sleep(std::time::Duration::from_millis(5))
-                }
-                _ => return,
-            }
-        }
     }
 
     #[test]

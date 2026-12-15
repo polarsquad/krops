@@ -22,6 +22,8 @@ mod engine;
 mod orphans;
 mod run_tags;
 mod teardown;
+#[cfg(test)]
+mod test_support;
 
 use config::{BootstrapConfig, Environment, SyncSource};
 
@@ -3477,8 +3479,11 @@ mod tests {
             std::fs::write(dir.path().join("fixture.json"), serde_json::json!({"limit": if name == "Amazon ownership" { 8 } else { 6 }, "addresses": addresses}).to_string()).unwrap();
             let aws = dir.path().join("aws");
             std::fs::write(&aws, concat!("#!/usr/bin/env python3\n", r###"import json
+import os
 import sys
 from pathlib import Path
+if os.environ.get('STUB_PROBE'):
+    raise SystemExit(0)
 args = sys.argv[1:]
 root = Path(__file__).parent
 with (root / 'calls.jsonl').open('a') as log:
@@ -3515,6 +3520,7 @@ else:
     raise SystemExit('unexpected AWS command')
 "###)).unwrap();
             std::fs::set_permissions(&aws, std::fs::Permissions::from_mode(0o755)).unwrap();
+            crate::test_support::wait_until_executable(&aws);
             let result =
                 preflight_aws_quotas_with(&teardown_minimal_config(), aws.to_str().unwrap()).await;
             assert_eq!(result.is_ok(), succeeds, "{name}: {result:?}");
@@ -3558,12 +3564,13 @@ else:
         std::fs::write(
             &aws,
             format!(
-                "#!/bin/sh\necho \"${{MISE_ENV:-<unset>}}\" >> {log}\n[ \"$MISE_ENV\" = aws ] || exit 1\ncase \"$1\" in\n--version) echo 'aws-cli/2.36.32 (stub)' ;;\ns3api) cat > /dev/null ;;\n*) exit 1 ;;\nesac\n",
+                "#!/bin/sh\n[ -n \"${{STUB_PROBE:-}}\" ] && exit 0\necho \"${{MISE_ENV:-<unset>}}\" >> {log}\n[ \"$MISE_ENV\" = aws ] || exit 1\ncase \"$1\" in\n--version) echo 'aws-cli/2.36.32 (stub)' ;;\ns3api) cat > /dev/null ;;\n*) exit 1 ;;\nesac\n",
                 log = log.display()
             ),
         )
         .unwrap();
         std::fs::set_permissions(&aws, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_support::wait_until_executable(&aws);
         let bin = aws.to_str().unwrap();
 
         // Pre-fix behavior: a bare spawn carries no MISE_ENV (removed
@@ -3612,6 +3619,7 @@ else:
         )
         .unwrap();
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_support::wait_until_executable(&stub);
         let bin = stub.to_str().unwrap();
 
         let expected = std::fs::canonicalize(repo.path()).unwrap();
@@ -3809,6 +3817,7 @@ else:
         )
         .unwrap();
         std::fs::set_permissions(&aws, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_support::wait_until_executable(&aws);
         let result =
             preflight_aws_quotas_with(&teardown_minimal_config(), aws.to_str().unwrap()).await;
         let error = result.unwrap_err().to_string();

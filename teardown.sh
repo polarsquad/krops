@@ -148,7 +148,7 @@ if [ "$PROFILE" = local-host ]; then
   # Clean up the local container registry used by local-host profile
   if [ -n "${CONTAINER_ENGINE:-}" ] && $CONTAINER_ENGINE ps -a --filter "name=^krops-registry$" | grep -q "krops-registry"; then
     echo ">>> Removing local registry container 'krops-registry'..."
-    $CONTAINER_ENGINE rm -f krops-registry
+    $CONTAINER_ENGINE rm -f -v krops-registry
     echo "✓   registry container 'krops-registry' removed"
   fi
 

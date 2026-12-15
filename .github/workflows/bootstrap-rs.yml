@@ -8,6 +8,8 @@ on:
       - "bootstrap-rs/**"
       - "mise.toml"
       - "mise.aws.toml"
+      - "mise.azure.toml"
+      - "mise.gcp.toml"
       - "mise.local-host.toml"
       - ".dockerignore"
       - ".github/workflows/bootstrap-rs.yml"
@@ -16,6 +18,8 @@ on:
       - "bootstrap-rs/**"
       - "mise.toml"
       - "mise.aws.toml"
+      - "mise.azure.toml"
+      - "mise.gcp.toml"
       - "mise.local-host.toml"
       - ".dockerignore"
       - ".github/workflows/bootstrap-rs.yml"
@@ -23,9 +27,11 @@ on:
 permissions:
   contents: read
 
+# PR runs cancel their stale predecessor; main runs never cancel each other,
+# so every merged commit gets its own result (one group per commit SHA).
 concurrency:
-  group: bootstrap-rs-${{ github.ref }}
-  cancel-in-progress: true
+  group: bootstrap-rs-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -89,7 +95,8 @@ jobs:
           load: true
           tags: krops-toolbox:ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Best-effort: parallel main runs may race on the cache export.
+          cache-to: type=gha,mode=max,ignore-error=true
 
       - name: Smoke the image (binary, tools, and helper tasks on PATH)
         run: |

@@ -54,6 +54,8 @@ jobs:
 
       - name: Verify aws-orphan-report workflow (#380)
         run: python3 tests/test-aws-orphan-report-workflow.py
+      - name: Verify main runs are never cancelled by concurrency (#877)
+        run: python3 tests/test-workflow-concurrency.py
 
   zarf-mise-pin:
     name: Zarf mise asset pin
@@ -65,7 +67,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.3.0
         with:
-          version: 2026.11.12
+          version: 2026.12.9
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -116,19 +118,19 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.3.0
         with:
-          version: 2026.11.12
+          version: 2026.12.9
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.15"
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
 
       - name: Install Renovate
         run: npm install --global renovate@44.257.9
@@ -143,6 +145,9 @@ jobs:
         run: python3 tests/test-renovate-kubernetes-version-grouping.py
       - name: Verify the cluster-api group's boundaries
         run: python3 tests/test-renovate-cluster-api-grouping.py
+
+      - name: Verify every registry image pin is static, identical, and grouped
+        run: python3 tests/test-renovate-registry-grouping.py
 
       - name: Verify cert-manager's chart and images.txt image tags group together (#322)
         env:
@@ -194,6 +199,7 @@ jobs:
           python3 tests/test-toolbox-run-exec.py
           python3 tests/test-toolbox-run-pull.py
           python3 tests/test-toolbox-run-podman-rootless.py
+          python3 tests/test-toolbox-run-preset-engine.py
           python3 tests/test-toolbox-run-env-precedence.py --require-mise
           python3 tests/test-oci-push-worktree.py
           python3 tests/test-toolbox-run-azure-session.py
@@ -259,6 +265,9 @@ jobs:
           python3 tests/test-shell-run-tags.py
           uv run python tests/test-worker-run-tags.py
 
+      - name: aws-e2e-virtualized failure diagnostics (#815)
+        run: python3 tests/test-aws-e2e-virtualized-diagnostics.py
+
   python-lint:
     name: Lint Python (ruff)
     runs-on: ubuntu-latest
@@ -269,7 +278,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.15"
 
       - name: ruff check (unused imports, subprocess.run check=)
         run: |

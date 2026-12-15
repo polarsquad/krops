@@ -17,7 +17,7 @@
 # slim-bookworm matches the runtime stage's glibc (bookworm, 2.36): a
 # binary built on the default rust image (trixie, glibc 2.39) fails on
 # bookworm with "GLIBC_2.39 not found".
-FROM rust:1.100.0-slim-bookworm@sha256:7c7d4eb4d05b7781187a327809466cfddf29753f6defdc3d19a0e291951b7a37 AS build
+FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS build
 
 WORKDIR /build
 COPY bootstrap-rs/ ./bootstrap-rs/
@@ -25,10 +25,10 @@ RUN cd bootstrap-rs && cargo build --locked --release \
     && cp target/release/krops-bootstrap /usr/local/bin/krops-bootstrap
 
 # ── Stage 2: runtime with the pinned tool layer ───────────────────────────
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+) versioning=semver
-ARG MISE_VERSION=2026.11.12
+ARG MISE_VERSION=2026.12.9
 # Set by BuildKit: "amd64" or "arm64".
 ARG TARGETARCH
 
@@ -39,8 +39,8 @@ ARG TARGETARCH
 # (static build) provides the podman provider path kind and krops-bootstrap
 # exec (CONTAINER_ENGINE=podman); it talks to the host socket the run
 # invocation mounts.
-# renovate: datasource=github-releases depName=containers/podman extractVersion=^v(?<version>.+) versioning=semver
-ARG PODMAN_VERSION=6.2.0
+# renovate: datasource=github-releases depName=podman-container-tools/podman extractVersion=^v(?<version>.+) versioning=semver
+ARG PODMAN_VERSION=6.2.1
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl git jq findutils gnupg python-is-python3 \
@@ -61,7 +61,7 @@ RUN apt-get update \
     && curl -fsSL "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/${MISE_ASSET}" \
          -o /usr/local/bin/mise \
     && chmod +x /usr/local/bin/mise \
-    && curl -fsSL "https://github.com/containers/podman/releases/download/v${PODMAN_VERSION}/podman-remote-static-linux_${TARGETARCH}.tar.gz" \
+    && curl -fsSL "https://github.com/podman-container-tools/podman/releases/download/v${PODMAN_VERSION}/podman-remote-static-linux_${TARGETARCH}.tar.gz" \
          | tar -xz -C /tmp --strip-components=1 "bin/podman-remote-static-linux_${TARGETARCH}" \
     && mv "/tmp/podman-remote-static-linux_${TARGETARCH}" /usr/local/bin/podman \
     && chmod +x /usr/local/bin/podman

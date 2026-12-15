@@ -562,6 +562,7 @@ mod tests {
         ] {
             std::fs::write(&command, format!("#!/bin/sh\n{body}\n")).unwrap();
             std::fs::set_permissions(&command, std::fs::Permissions::from_mode(0o755)).unwrap();
+            crate::test_support::wait_until_executable(&command);
             let result = crate::capture(command.to_str().unwrap(), &[])
                 .await
                 .and_then(|output| decode_existing(&output));

@@ -181,7 +181,7 @@
       "description": "toolbox image: podman remote client pin (issue #104)",
       "managerFilePatterns": ["bootstrap-rs/Dockerfile"],
       "matchStrings": ["ARG PODMAN_VERSION=(?<currentValue>[0-9][^\\s]*)"],
-      "depNameTemplate": "containers/podman",
+      "depNameTemplate": "podman-container-tools/podman",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.+)",
       "autoReplaceStringTemplate": "ARG PODMAN_VERSION={{newValue}}"
@@ -695,6 +695,12 @@
       ],
       "matchFileNames": ["airgap/images.txt", "airgap/zarf.yaml"],
       "groupName": "platform-charts"
+    },
+    {
+      "description": "Group every pin of the Docker distribution registry image. See docs/dependencies.md#managed-surfaces.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/^(?:(?:index\\.)?docker\\.io\\/)?(?:library\\/)?registry$/"],
+      "groupName": "registry"
     },
     {
       // The CI digest-pinning job installs and runs the pinned Renovate CLI,

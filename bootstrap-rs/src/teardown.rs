@@ -1809,7 +1809,7 @@ pub async fn remove_local_mgmt_containers(engine: &str, prefix: &str) {
         ">>> Removing self-managed management cluster containers: {}",
         target_refs.join(", ")
     );
-    let mut args = vec!["rm", "-f"];
+    let mut args = vec!["rm", "-f", "-v"];
     args.extend(target_refs);
     if run(engine, &args).await.is_ok() {
         println!("✓   management cluster containers removed");
@@ -1840,7 +1840,7 @@ pub async fn remove_registry_container(engine: Option<&str>, name: &str) {
         return;
     }
     println!(">>> Removing local registry container '{name}'...");
-    if run(engine, &["rm", "-f", name]).await.is_ok() {
+    if run(engine, &["rm", "-f", "-v", name]).await.is_ok() {
         println!("✓   registry container '{name}' removed");
     } else {
         warn("registry container could not be removed");
@@ -3227,6 +3227,71 @@ mod tests {
         assert!(
             recorded.is_empty(),
             "a host run must not probe or join the kind network, got: {recorded}"
+        );
+    }
+
+    /// A stub container engine for the teardown `rm` paths: `ps` prints
+    /// `ps_names` one per line, and every other invocation's argv is
+    /// appended to `log`. Same stub shape as `install_docker_stub`.
+    fn install_engine_stub(
+        dir: &std::path::Path,
+        log: &std::path::Path,
+        ps_names: &[&str],
+    ) -> std::path::PathBuf {
+        let bin = dir.join("engine");
+        let names = ps_names
+            .iter()
+            .map(|n| format!("'{n}'"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let script = format!(
+            "#!/usr/bin/env sh\n[ -n \"${{STUB_PROBE:-}}\" ] && exit 0\nif [ \"$1\" = \"ps\" ]; then\nprintf '%s\\n' {names}\nexit 0\nfi\necho \"$@\" >> {log}\nexit 0\n",
+            names = names,
+            log = log.display(),
+        );
+        std::fs::write(&bin, script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        wait_until_executable(&bin);
+        bin
+    }
+
+    /// #854: the management-container sweep must pass `-v` so the engine
+    /// removes each container's anonymous volumes (CAPD nodes carry an
+    /// anonymous /var) instead of leaking them every teardown.
+    #[tokio::test]
+    async fn mgmt_container_sweep_removes_anonymous_volumes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("engine.log");
+        let bin = install_engine_stub(tmp.path(), &log, &["local-management-lb", "unrelated"]);
+        remove_local_mgmt_containers(bin.to_str().unwrap(), "local-management").await;
+        let recorded = std::fs::read_to_string(&log).unwrap_or_default();
+        assert!(
+            recorded.contains("rm -f -v local-management-lb"),
+            "the sweep must remove anonymous volumes with the container, got: {recorded}"
+        );
+        assert!(
+            !recorded.contains("unrelated"),
+            "containers outside the prefix must never be named, got: {recorded}"
+        );
+    }
+
+    /// #854: the registry container declares `VOLUME /var/lib/registry`,
+    /// so its removal must pass `-v` or the cached images leak as an
+    /// anonymous volume on every teardown.
+    #[tokio::test]
+    async fn registry_removal_removes_anonymous_volumes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("engine.log");
+        let bin = install_engine_stub(tmp.path(), &log, &["krops-registry"]);
+        remove_registry_container(bin.to_str(), "krops-registry").await;
+        let recorded = std::fs::read_to_string(&log).unwrap_or_default();
+        assert!(
+            recorded.contains("rm -f -v krops-registry"),
+            "the registry removal must remove anonymous volumes with the container, got: {recorded}"
         );
     }
 

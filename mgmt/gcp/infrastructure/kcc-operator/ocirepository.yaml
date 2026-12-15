@@ -7,8 +7,8 @@ spec:
   interval: 1h
   url: oci://ghcr.io/lioramilbaum/config-connector-helm/config-connector
   ref:
-    tag: "1.162.0"
-    digest: sha256:69ed1c57f6a489801ff5c1c9c1570bd377c67c97d3299663c847ef03013df481
+    tag: "1.163.0"
+    digest: sha256:e915fa2e16d4fad47c72fd5bcb36124a123ba1a1d55a145b01c8e20da17d9968
   verify:
     provider: cosign
     matchOIDCIdentity:

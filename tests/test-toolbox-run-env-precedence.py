@@ -215,6 +215,80 @@ def test_mise_agrees() -> None:
     expect(seen, "GITHUB_USER", "from-dotenv")
 
 
+def test_detection_exports_container_engine() -> None:
+    """When CONTAINER_ENGINE is not pre-set and .env is silent on it, the
+    wrapper's detection path must export CONTAINER_ENGINE so the stub's
+    inherited environment sees it, and the recorded run argv must still
+    contain the bare -e CONTAINER_ENGINE flag pair. Ported from
+    polarsquad/kaipr#57, which fixed the same pattern there."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        (tmp / "scripts").mkdir()
+        wrapper = tmp / "scripts/toolbox-run.sh"
+        shutil.copy(WRAPPER, wrapper)
+        bin_dir = tmp / "bin"; bin_dir.mkdir()
+        # docker stub whose info FAILS (forces podman fall-through)
+        (bin_dir / "docker").write_text(
+            "#!/usr/bin/env sh\n"
+            'case "$1" in\n'
+            "  info) exit 1 ;;\n"
+            "esac\n"
+            "exit 0\n"
+        )
+        os.chmod(bin_dir / "docker", 0o755)
+        # Fake uname: pin the Linux path so the test is host-independent
+        # (a macOS host would otherwise take the Darwin-specific arms).
+        (bin_dir / "uname").write_text("#!/usr/bin/env sh\necho Linux\n")
+        os.chmod(bin_dir / "uname", 0o755)
+        # podman stub: info succeeds, any other invocation is `run`
+        argv_log = tmp / "argv.log"
+        env_log = tmp / "env.log"
+        (bin_dir / "podman").write_text(
+            "#!/usr/bin/env sh\n"
+            'case "$1" in\n'
+            "  info) exit 0 ;;\n"
+            "esac\n"
+            # Anything else is a run invocation
+            'for a in "$@"; do echo "$a" >> ' + str(argv_log) + "; done\n"
+            # Record only CONTAINER_ENGINE, never the whole environment: the
+            # inherited env can carry secrets, and this log is read back into
+            # an assertion message on failure.
+            'echo "CONTAINER_ENGINE=${CONTAINER_ENGINE}" >> ' + str(env_log) + "\n"
+            "exit 0\n"
+        )
+        os.chmod(bin_dir / "podman", 0o755)
+        # Strip CONTAINER_ENGINE from inherited env so detection must run
+        env = {k: v for k, v in os.environ.items() if k != "CONTAINER_ENGINE"}
+        env["PATH"] = f"{bin_dir}:{env['PATH']}"
+        env["HOME"] = str(tmp / "home")
+        env["TOOLBOX_IMAGE"] = "krops-toolbox:test"
+        result = subprocess.run(
+            ["bash", str(wrapper), "bootstrap"],
+            cwd=tmp, env=env, capture_output=True, text=True, check=False,
+        )
+        if result.returncode != 0:
+            raise AssertionError(
+                f"wrapper exited {result.returncode}: {result.stderr}"
+            )
+        # (b) CONTAINER_ENGINE=podman in the stub's inherited environment
+        stub_env = env_log.read_text() if env_log.exists() else ""
+        if "CONTAINER_ENGINE=podman" not in stub_env:
+            raise AssertionError(
+                f"CONTAINER_ENGINE=podman missing from stub env: {stub_env!r}"
+            )
+        # (a) bare -e CONTAINER_ENGINE flag pair in recorded argv
+        argv_lines = argv_log.read_text().splitlines() if argv_log.exists() else []
+        has_bare_flag = False
+        for i, a in enumerate(argv_lines):
+            if a == "-e" and i + 1 < len(argv_lines) and argv_lines[i + 1] == "CONTAINER_ENGINE":
+                has_bare_flag = True
+                break
+        if not has_bare_flag:
+            raise AssertionError(
+                f"bare -e CONTAINER_ENGINE not found in argv: {argv_lines}"
+            )
+
+
 def main() -> int:
     tests = [
         test_dotenv_engine_takes_effect,
@@ -226,6 +300,7 @@ def main() -> int:
         test_shell_content_is_not_executed,
         test_unsupported_single_quote_escape_is_skipped,
         test_mise_agrees,
+        test_detection_exports_container_engine,
     ]
     failed = 0
     for test in tests:

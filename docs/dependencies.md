@@ -73,8 +73,9 @@ Renovate discovers and updates versions in:
   one manager per provider, since the four differed only in that name;
   `depNameTemplate` resolves the match back to the real
   `kubernetes-sigs/cluster-api` repo for version lookup.
-- `.github/workflows/`: GitHub Actions references and the Renovate CLI pin used
-  by the digest and managed-pin coverage tests.
+- `.github/workflows/`: GitHub Actions references, the digest-pinned `registry`
+  service images, and the Renovate CLI pin used by the digest and managed-pin
+  coverage tests.
 - `pivot.sh`: imperative cert-manager and CAPI Operator chart pins, retained
   and grouped with `bootstrap.toml` and the Git manifests until the native
   shell path retires.
@@ -86,7 +87,11 @@ Renovate discovers and updates versions in:
 Grouping rules keep GitHub Actions updates together (excluding workflow container
 images and runners), Flux updates together, CAPI updates together, imperative
 chart pins with their declarative counterparts, and every pin whose value is a
-literal Kubernetes release version together. Renovate proposes one PR at the
+literal Kubernetes release version together. Every tracked `registry` image pin
+(air-gap inventory, air-gap scripts, and workflow services) shares the `registry` group
+whichever Docker Hub spelling is used (with or without the `docker.io/` or
+`index.docker.io/` host and the `library/` namespace), including major bumps and
+digest-only updates. Renovate proposes one PR at the
 newest available version for each dependency, rather than parallel major and
 non-major update PRs. Base images in `bootstrap-rs/Dockerfile` and air-gap
 images are digest-pinned while retaining readable tags. Nothing automerges

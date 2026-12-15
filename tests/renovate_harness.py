@@ -218,9 +218,19 @@ def _parse(returncode, stdout, fixture_files):
     return result
 
 
+SEPARATE_KEYS = (
+    "separateMajorMinor",
+    "separateMinorPatch",
+    "separateMultipleMajor",
+    "separateMultipleMinor",
+)
+
+
 def apply_package_rules(dependencies, repo_root=REPO_ROOT):
     """Apply the real config with Renovate's rule engine, offline (Node >=24.11).
 
+    Each result reports the effective separate* values: Renovate's defaults,
+    overlaid by the top-level renovate.json5 keys, overlaid by packageRules.
     Resolve modules beside the installed CLI so local and CI tests use the same
     Renovate version without maintaining a second JavaScript dependency install.
     """
@@ -235,18 +245,23 @@ import fs from 'node:fs';
 const [root, configPath] = process.argv.slice(1);
 const require = createRequire(`${root}/package.json`);
 const JSON5 = require('json5');
-const { applyPackageRules } = await import(
-    pathToFileURL(`${root}/dist/util/package-rules/index.js`).href
+const load = (p) => import(pathToFileURL(`${root}/dist/${p}`).href);
+const { getConfig } = await load('config/defaults.js');
+const { applyPackageRules } = await load('util/package-rules/index.js');
+const separateKeys = JSON.parse(process.env.SEPARATE_KEYS);
+const pick = (source) => Object.fromEntries(
+    separateKeys.filter((key) => key in source).map((key) => [key, source[key]]),
 );
-const { packageRules } = JSON5.parse(fs.readFileSync(configPath, 'utf8'));
+const { packageRules, ...topLevel } = JSON5.parse(fs.readFileSync(configPath, 'utf8'));
+const separate = { ...pick(getConfig()), ...pick(topLevel) };
 const dependencies = JSON.parse(fs.readFileSync(0, 'utf8'));
 const results = [];
 for (const dependency of dependencies) {
-    const result = await applyPackageRules({ ...dependency, packageRules });
+    const result = await applyPackageRules({ ...separate, ...dependency, packageRules });
     results.push({
         groupName: result.groupName ?? null,
-        separateMajorMinor: result.separateMajorMinor ?? null,
         extractVersion: result.extractVersion ?? null,
+        ...Object.fromEntries(separateKeys.map((key) => [key, result[key] ?? null])),
     });
 }
 process.stdout.write(JSON.stringify(results));
@@ -255,7 +270,8 @@ process.stdout.write(JSON.stringify(results));
         ["node", "--input-type=module", "-e", script,
          str(renovate_root), str(repo_root / "renovate.json5")],
         input=json.dumps(dependencies), text=True, capture_output=True,
-        check=True, env={**os.environ, "LOG_LEVEL": "fatal"},
+        check=True,
+        env={**os.environ, "LOG_LEVEL": "fatal", "SEPARATE_KEYS": json.dumps(SEPARATE_KEYS)},
     )
     return json.loads(completed.stdout)
 

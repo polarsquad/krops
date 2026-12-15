@@ -17,7 +17,7 @@
 # slim-bookworm matches the runtime stage's glibc (bookworm, 2.36): a
 # binary built on the default rust image (trixie, glibc 2.39) fails on
 # bookworm with "GLIBC_2.39 not found".
-FROM rust:1.100.0-slim-bookworm@sha256:7c7d4eb4d05b7781187a327809466cfddf29753f6defdc3d19a0e291951b7a37 AS build
+FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS build
 
 WORKDIR /build
 COPY bootstrap-rs/ ./bootstrap-rs/
@@ -25,7 +25,7 @@ RUN cd bootstrap-rs && cargo build --locked --release \
     && cp target/release/krops-bootstrap /usr/local/bin/krops-bootstrap
 
 # ── Stage 2: runtime with the pinned tool layer ───────────────────────────
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+) versioning=semver
 ARG MISE_VERSION=2026.11.12
@@ -40,7 +40,7 @@ ARG TARGETARCH
 # exec (CONTAINER_ENGINE=podman); it talks to the host socket the run
 # invocation mounts.
 # renovate: datasource=github-releases depName=containers/podman extractVersion=^v(?<version>.+) versioning=semver
-ARG PODMAN_VERSION=6.2.0
+ARG PODMAN_VERSION=6.2.1
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl git jq findutils gnupg python-is-python3 \

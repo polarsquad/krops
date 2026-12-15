@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 15
     services:
       registry:
-        image: registry:3
+        image: registry:3.1.4@sha256:478f5cb50b0be69cec368703677c25cfc92f69b47dc35ad0d79f797f461f00d2
         ports:
           - 5001:5000
         options: >-

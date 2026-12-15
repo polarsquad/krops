@@ -1,7 +1,7 @@
 min_version = "2026.11.12"
 
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 kubectl = "1.37.2"
 python = "3.15.2"
 kind = "0.33.0"
@@ -70,6 +70,11 @@ fi
 echo "==> toolbox-run.sh image refresh (remote-registry tags revalidated, #645)"
 if ! python3 tests/test-toolbox-run-pull.py; then
   echo "    FAILED: toolbox-run.sh image refresh" >&2
+  fail=1
+fi
+echo "==> toolbox-run.sh rejects rootless Podman on macOS with a fix"
+if ! python3 tests/test-toolbox-run-podman-rootless.py; then
+  echo "    FAILED: toolbox-run.sh podman rootless check" >&2
   fail=1
 fi
 echo "==> OCI publication from linked worktrees"

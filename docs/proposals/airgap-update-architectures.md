@@ -231,19 +231,20 @@ Cluster API (CAPI, the base of CAPA and the other providers):
   `MaxUnavailable`; Kubernetes minors must be taken in sequence. The upgrade
   page has no downgrade or rollback procedure and describes replacing machines
   rather than updating them in place.
-  ([upgrading clusters](https://cluster-api.sigs.k8s.io/tasks/upgrading-clusters))
+  ([upgrading clusters](https://cluster-api.sigs.k8s.io/user/guide/lifecycle/upgrades),
+  [rollout changes](https://cluster-api.sigs.k8s.io/user/guide/lifecycle/rollout))
 - `clusterctl upgrade apply` deletes the provider components (keeping the
   namespace and CRDs) and installs the new version, targeted by contract or
   explicit versions. The page has no rollback or backup guidance, and it
   states that clusterctl does not upgrade Clusters, Machines or
   MachineDeployments.
-  ([clusterctl upgrade](https://cluster-api.sigs.k8s.io/clusterctl/commands/upgrade))
+  ([clusterctl upgrade](https://cluster-api.sigs.k8s.io/reference/clusterctl/commands/upgrade))
 - `clusterctl move` is documented for bootstrap and pivot (a temporary cluster
   creates the permanent management cluster, then objects move to it). It pauses
   each Cluster in the source, requires providers of equal or newer versions in
   the target, and "has not been designed for being used as a backup/restore
   solution". Status subresources are not restored.
-  ([clusterctl move](https://cluster-api.sigs.k8s.io/clusterctl/commands/move))
+  ([clusterctl move](https://cluster-api.sigs.k8s.io/reference/clusterctl/commands/move))
 
 Zarf:
 

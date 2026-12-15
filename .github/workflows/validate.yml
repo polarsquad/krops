@@ -54,6 +54,8 @@ jobs:
 
       - name: Verify aws-orphan-report workflow (#380)
         run: python3 tests/test-aws-orphan-report-workflow.py
+      - name: Verify main runs are never cancelled by concurrency (#877)
+        run: python3 tests/test-workflow-concurrency.py
 
   zarf-mise-pin:
     name: Zarf mise asset pin

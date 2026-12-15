@@ -286,6 +286,11 @@ if ! uv run python tests/test-toolbox-release-workflow.py; then
   echo "    FAILED: toolbox-release workflow dispatch retry" >&2
   fail=1
 fi
+echo "==> workflow concurrency: main runs never cancelled (#877)"
+if ! uv run python tests/test-workflow-concurrency.py; then
+  echo "    FAILED: workflow concurrency" >&2
+  fail=1
+fi
 echo "==> Python lint (ruff: unused imports, subprocess.run check=)"
 if ! uv run ruff check .; then
   echo "    FAILED: Python lint" >&2

@@ -6,8 +6,9 @@
 #      - kindest/node v1.36.4 (mgmt kind node and CAPD workload/management
 #        nodes) — kind and CAPD `docker run` these directly from the host
 #        daemon, outside kubelet, so the Zarf agent cannot rewrite them.
-#      - kindest/haproxy (CAPD load balancer) and registry:2.8.3 (krops-registry,
-#        recreated in Phase 5 for the workload cluster's Flux).
+#      - kindest/haproxy (CAPD load balancer) and registry (krops-registry,
+#        pinned in REGISTRY_IMAGE below, recreated in Phase 5 for the
+#        workload cluster's Flux).
 #      - workload-pod-images.tar: flux-operator, flux controllers, podinfo —
 #        consumed via preLoadImages by CAPD DevMachineTemplates (Phase 5).
 # 2. Creates the kind management cluster (same shape as bootstrap.sh:

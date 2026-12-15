@@ -144,6 +144,9 @@ jobs:
       - name: Verify the cluster-api group's boundaries
         run: python3 tests/test-renovate-cluster-api-grouping.py
 
+      - name: Verify every registry image pin is static, identical, and grouped
+        run: python3 tests/test-renovate-registry-grouping.py
+
       - name: Verify cert-manager's chart and images.txt image tags group together (#322)
         env:
           RENOVATE_GITHUB_COM_TOKEN: ${{ github.token }}

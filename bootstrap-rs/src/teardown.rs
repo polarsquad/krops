@@ -2549,6 +2549,7 @@ pub async fn detect_engine(cfg: &Config) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::wait_until_executable;
 
     /// Write an executable shell stub that records its argv to `$STUB_LOG`.
     /// `body` is the script body (run before the record line). Returns the path.
@@ -2571,22 +2572,6 @@ mod tests {
         }
         wait_until_executable(&bin);
         bin
-    }
-
-    /// A parallel test's fork can briefly inherit our write fd, making exec fail
-    /// with ETXTBSY; run the no-op probe until it succeeds.
-    fn wait_until_executable(bin: &std::path::Path) {
-        for _ in 0..200 {
-            match std::process::Command::new(bin)
-                .env("STUB_PROBE", "1")
-                .status()
-            {
-                Err(e) if e.raw_os_error() == Some(26) => {
-                    std::thread::sleep(std::time::Duration::from_millis(5))
-                }
-                _ => return,
-            }
-        }
     }
 
     /// A stub whose behavior is chosen per scenario. Records argv to `$STUB_LOG`,
@@ -2802,7 +2787,7 @@ mod tests {
         // uninstall path (not just the status probe) is exercised.
         let helm = tmp.path().join("helm");
         let script = format!(
-            "#!/usr/bin/env sh\necho \"$@\" >> {log}\necho 'NAME: flux\nSTATUS: deployed'\nexit 0\n",
+            "#!/usr/bin/env sh\n[ -n \"${{STUB_PROBE:-}}\" ] && exit 0\necho \"$@\" >> {log}\necho 'NAME: flux\nSTATUS: deployed'\nexit 0\n",
             log = log.display(),
         );
         std::fs::write(&helm, script).unwrap();
@@ -2811,6 +2796,7 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&helm, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
+        wait_until_executable(&helm);
         let target = K8sTarget::Kind {
             context: "ctx".into(),
         };

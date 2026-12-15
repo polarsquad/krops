@@ -12,9 +12,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = REPO_ROOT / "scripts/toolbox-run.sh"
 
 
-def run_once(extra_env: dict):
-    """Run the wrapper against a fake docker in an isolated fake repo;
-    returns (argv, stderr)."""
+def run_once(extra_env: dict, engine: str = "docker"):
+    """Run the wrapper against a fake engine (docker or podman) in an
+    isolated fake repo; returns (argv, stderr)."""
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         # toolbox-run.sh always cds to its own repo root ("$(dirname
@@ -27,20 +27,20 @@ def run_once(extra_env: dict):
         os.chmod(wrapper, 0o755)
         bin_dir = tmp / "bin"; bin_dir.mkdir()
         argv_log = tmp / "docker_argv.log"
-        # Fake docker: record every arg it's called with, one per line per
-        # invocation, then succeed.
-        (bin_dir / "docker").write_text(
+        # Fake engine: record every arg it's called with, one per line per
+        # invocation, then succeed (printing nothing for `info` queries).
+        (bin_dir / engine).write_text(
             "#!/usr/bin/env sh\n"
             f'for a in "$@"; do echo "$a" >> {argv_log}; done\n'
             f'echo -- >> {argv_log}\n'
             "exit 0\n"
         )
-        os.chmod(bin_dir / "docker", 0o755)
+        os.chmod(bin_dir / engine, 0o755)
         env = dict(
             os.environ,
             HOME=str(tmp / "home"),
             PATH=f"{bin_dir}:{os.environ['PATH']}",
-            CONTAINER_ENGINE="docker",
+            CONTAINER_ENGINE=engine,
             TOOLBOX_IMAGE="krops-toolbox:test",
         )
         env.update(extra_env)
@@ -85,10 +85,49 @@ def test_operator_override_of_immutable_key_warns_and_is_ignored() -> None:
         )
 
 
+def run_args(argv: list) -> list:
+    """The args of the final `run` invocation (the exec)."""
+    calls, cur = [], []
+    for a in argv:
+        if a == "--":
+            calls.append(cur); cur = []
+        else:
+            cur.append(a)
+    runs = [c for c in calls if c and c[0] == "run"]
+    if not runs:
+        raise AssertionError(f"no run invocation: {argv}")
+    return runs[-1]
+
+
+def label_disable_count(args: list) -> int:
+    return sum(
+        a == "--security-opt" and i + 1 < len(args) and args[i + 1] == "label=disable"
+        for i, a in enumerate(args)
+    )
+
+
+def test_podman_disables_selinux_labels_before_the_image() -> None:
+    # SELinux-enforcing Podman hosts (podman machine, Fedora) deny the
+    # toolbox the mounted engine socket unless labelling is disabled.
+    args = run_args(run_once({}, engine="podman")[0])
+    if label_disable_count(args) != 1:
+        raise AssertionError(f"podman run must pass --security-opt label=disable once: {args}")
+    if args.index("--security-opt") > args.index("krops-toolbox:test"):
+        raise AssertionError(f"--security-opt must precede the image: {args}")
+
+
+def test_docker_run_has_no_selinux_override() -> None:
+    args = run_args(run_once({})[0])
+    if label_disable_count(args):
+        raise AssertionError(f"docker run must not change SELinux labelling: {args}")
+
+
 def main() -> int:
     tests = [
         test_image_and_cli_args_reach_docker,
         test_operator_override_of_immutable_key_warns_and_is_ignored,
+        test_podman_disables_selinux_labels_before_the_image,
+        test_docker_run_has_no_selinux_override,
     ]
     failed = 0
     for test in tests:

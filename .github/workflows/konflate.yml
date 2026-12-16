@@ -42,6 +42,11 @@ jobs:
           - 8080:8080
         env:
           KONFLATE_REPO: github://polarsquad/krops
+          # konflate 0.7 renders exactly one cluster per instance and refuses the
+          # repo root, which holds two (airgap/manifests, workload/swedencentral-01).
+          # mgmt is one cluster to flate and carries the Flux Kustomizations of
+          # every management cluster (aws, azure, gcp, local-host, local-talos).
+          KONFLATE_CLUSTER_PATH: mgmt
           KONFLATE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Render only the PR that triggered this run.
           KONFLATE_PR_FILTER_EXPR: pr.number == ${{ github.event.pull_request.number }}

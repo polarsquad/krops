@@ -91,7 +91,7 @@ jobs:
           restore-keys: ack-charts-
 
       - name: Install mise
-        uses: jdx/mise-action@v5.3.0
+        uses: jdx/mise-action@v5.6.1
         with:
           version: 2026.12.9
         env:

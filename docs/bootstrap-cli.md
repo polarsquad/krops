@@ -225,7 +225,7 @@ are being retired in favor of the CLI, issues #92/#95/#100).
 
 ### Toolbox runtime contracts
 
-The toolbox runtime adds seven contracts:
+The toolbox runtime adds eight contracts:
 
 - `KROPS_TOOLBOX=1` enables internal kind networking and disables host-only CAPD
   endpoint rewrites.
@@ -258,6 +258,9 @@ The toolbox runtime adds seven contracts:
   build-time smoke check runs both tools bare and fails the build if shim
   resolution regresses; lifecycle invocations still scope `MISE_ENV=aws`
   explicitly as above (issue #504).
+- The wrapper runs the container with `--init`, so an init process (tini
+  on Docker, catatonit on Podman) is PID 1 and Ctrl-C or SIGTERM reaches
+  the CLI (issue #881).
 
 The container reaches the local registry at `krops-registry:5000`. Its
 `/root/.kube` mount makes the management kubeconfig persist on the host as

@@ -34,7 +34,7 @@ mkdir -p .kube
 A complete raw Docker run for `local-host` is:
 
 ```sh
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \
@@ -42,7 +42,8 @@ docker run --rm -it \
   "$TOOLBOX_IMAGE" local-host
 ```
 
-This form assumes the standard `/var/run/docker.sock` daemon socket. Use the
+`--init` runs an init process as PID 1, so Ctrl-C reaches the CLI. This
+form assumes the standard `/var/run/docker.sock` daemon socket. Use the
 wrapper below for Docker contexts or Podman installations with a different
 host socket.
 
@@ -64,7 +65,7 @@ set -a
 . ./.env
 set +a
 
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \

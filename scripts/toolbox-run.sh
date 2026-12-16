@@ -358,7 +358,11 @@ case "$LIFECYCLE" in
   *)         usage ;;
 esac
 
-exec "$CONTAINER_ENGINE" run --rm ${TTY_ARGS[@]+"${TTY_ARGS[@]}"} \
+# The toolbox entrypoint execs krops-bootstrap, so the CLI would be PID 1
+# and the kernel drops SIGINT (Ctrl-C) and SIGTERM for a PID 1 without a
+# signal handler. --init puts an init process (tini on Docker, catatonit
+# on Podman) in PID 1 so the signals reach the CLI (issue #881).
+exec "$CONTAINER_ENGINE" run --rm --init ${TTY_ARGS[@]+"${TTY_ARGS[@]}"} \
   ${SECURITY_ARGS[@]+"${SECURITY_ARGS[@]}"} \
   -v "$REPO_ROOT:/workspace" \
   -v "$REPO_ROOT/.kube:/root/.kube" \

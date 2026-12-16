@@ -65,7 +65,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Install mise
-        uses: jdx/mise-action@v5.3.0
+        uses: jdx/mise-action@v5.6.1
         with:
           version: 2026.12.9
         env:
@@ -116,19 +116,19 @@ jobs:
       # The sops-keygen and local-host kubeconfig tests (#423) run mise tasks,
       # so mise and the pinned tools (age, kubectl) must be available here.
       - name: Install mise
-        uses: jdx/mise-action@v5.3.0
+        uses: jdx/mise-action@v5.6.1
         with:
           version: 2026.12.9
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.15"
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24.24.0
 
@@ -276,7 +276,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.15"
 

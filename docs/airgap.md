@@ -271,6 +271,12 @@ connection the gap must not make. CI performs these steps while public egress is
 monitored; the extracted SBOM directory is retained with the deployment
 evidence. Any verification failure aborts before staging.
 
+CI sets `AIRGAP_SBOM_OUTPUT_DIR` to a fixed runner directory and uploads its
+extracted JSON files. The isolated and stale-clock jobs fail if that evidence
+is missing, including when `TMPDIR` points outside `/tmp`. Local runs can
+leave `AIRGAP_SBOM_OUTPUT_DIR` unset; the script then creates a fresh directory
+under `${TMPDIR:-/tmp}` and reports its path in the summary.
+
 The deploy-time renders (`capi-core`, `capi-providers`, and `caaph` in
 `airgap/zarf.yaml`) run `clusterctl generate provider` with
 `CLUSTERCTL_DISABLE_VERSIONCHECK=true`, exported by

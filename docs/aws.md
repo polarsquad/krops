@@ -44,7 +44,7 @@ plus one ARM (Graviton2) `AWSManagedMachinePool` at the cheapest offered
   ([helper run rules](./operations.md#helper-tasks-in-the-toolbox)):
 
   ```sh
-  docker run --rm -it -v "$PWD:/workspace" -w /workspace -e MISE_AUTO_INSTALL=0 \
+  docker run --rm --init -it -v "$PWD:/workspace" -w /workspace -e MISE_AUTO_INSTALL=0 \
     --entrypoint mise "$TOOLBOX_IMAGE" -E aws run aws-bootstrap
   # == clusterawsadm bootstrap iam create-cloudformation-stack --region eu-north-1
   ```
@@ -116,7 +116,7 @@ the full credential rotation flow.
 ```sh
 scripts/toolbox-run.sh bootstrap aws   # kind + Flux + CAPA; then pivot into eu-north-1-management
 export KUBECONFIG="$PWD/.kube/krops-mgmt.yaml"   # written by the pivot, context krops-mgmt
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v "$PWD/.kube:/root/.kube" \
   -e KUBECONFIG=/workspace/.kube/krops-mgmt.yaml -e KUBECONFIG_FILE=/root/.kube/krops-workloads.yaml \

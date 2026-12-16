@@ -32,7 +32,7 @@ clusters no longer run their own Config Connector).
   wrapper also mounts so `wif-federate` and the GKE kubeconfig reuse it:
 
   ```sh
-  docker run --rm -it -v "$PWD:/workspace" -w /workspace \
+  docker run --rm --init -it -v "$PWD:/workspace" -w /workspace \
     -e CLOUDSDK_CONFIG=/workspace/.gcloud \
     --entrypoint gcloud "$TOOLBOX_IMAGE" auth login --no-launch-browser
   ```
@@ -44,7 +44,7 @@ clusters no longer run their own Config Connector).
 
   ```sh
   export GCP_PROJECT=<project-id>
-  docker run --rm -it -v "$PWD:/workspace" -w /workspace \
+  docker run --rm --init -it -v "$PWD:/workspace" -w /workspace \
     -e CLOUDSDK_CONFIG=/workspace/.gcloud -e GCP_PROJECT -e MISE_AUTO_INSTALL=0 \
     --entrypoint mise "$TOOLBOX_IMAGE" -E gcp run gcp-bootstrap
   ```
@@ -104,7 +104,7 @@ restricted by `attributeCondition` to exactly those two service accounts.
 ```sh
 scripts/toolbox-run.sh bootstrap gcp     # kind + Flux + CAPG; then pivot into europe-north1-management
 export KUBECONFIG="$PWD/.kube/krops-mgmt.yaml"   # written by the pivot, context krops-mgmt
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v "$PWD/.kube:/root/.kube" \
   -e KUBECONFIG=/workspace/.kube/krops-mgmt.yaml -e KUBECONFIG_FILE=/root/.kube/krops-workloads.yaml \

@@ -94,8 +94,11 @@ mise run validate            # must pass on a clean checkout before you change a
 
 Requirements:
 
-- Mise 2026.10.3 or newer. Older versions fail on the pinned tool
-  definitions (see `min_version` in `mise.toml`).
+- Mise at or above `min_version` in `mise.toml`; older versions refuse to
+  run in the checkout. Renovate moves that pin to recent mise releases, so
+  run `mise self-update` after a mise bump merges. Renovate holds mise bumps
+  48 hours after release, so `mise self-update` can always install the
+  required version ([#889](https://github.com/polarsquad/krops/issues/889)).
 - Docker, or Podman 5.5+ (on macOS, a rootful `podman machine`; see
   [Known issues](docs/known-issues.md#podman-on-macos-needs-a-rootful-podman-machine)).
   kind creates clusters through the mounted engine socket.

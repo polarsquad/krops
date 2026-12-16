@@ -326,12 +326,12 @@ jobs:
             cat "$dns_probe"
             exit 1
           fi
-          if printf '%s\n' "$baseline_out" | grep -qiE "$dns_dead_re"; then
+          if grep -qiE "$dns_dead_re" <<< "$baseline_out"; then
             echo "::error::DNS baseline probe failed: $baseline_name got no response (dead-chain signature) with no blocks; external DNS is not working on this runner and the block assertions below would be vacuous"
             cat "$dns_probe"
             exit 1
           fi
-          if ! printf '%s\n' "$baseline_out" | grep -qiE "$dns_answer_re"; then
+          if ! grep -qiE "$dns_answer_re" <<< "$baseline_out"; then
             echo "::error::DNS baseline probe failed: $baseline_name got neither a response nor a failure signature with no blocks; the probe is inconclusive"
             cat "$dns_probe"
             exit 1
@@ -417,12 +417,12 @@ jobs:
             cat "$dns_probe"
             exit 1
           fi
-          if printf '%s\n' "$blocked_out" | grep -qiE "$dns_answer_re"; then
+          if grep -qiE "$dns_answer_re" <<< "$blocked_out"; then
             echo "::error::External DNS still answers a fresh name with the DNS block active: the block is ineffective"
             cat "$dns_probe"
             exit 1
           fi
-          if ! printf '%s\n' "$blocked_out" | grep -qiE "$dns_dead_re"; then
+          if ! grep -qiE "$dns_dead_re" <<< "$blocked_out"; then
             echo "::error::DNS block assertion inconclusive: the probe got no answer but no failure signature either; the probe did not run as intended"
             cat "$dns_probe"
             exit 1
@@ -516,7 +516,7 @@ jobs:
               cat "$dns_probe"
               exit 1
             fi
-            if ! printf '%s\n' "$post_out" | grep -qiE "$dns_dead_re"; then
+            if ! grep -qiE "$dns_dead_re" <<< "$post_out"; then
               echo "::error::External DNS answers a fresh name from the kind network after the deploy: the DNS block is not holding"
               cat "$dns_probe"
               exit 1

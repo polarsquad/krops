@@ -76,10 +76,11 @@ assumes familiarity with cluster administration.
 
 You can test the entire workflow on your local machine in a few minutes. You
 need only a container engine: Docker, or Podman 5.5+ (on macOS, a rootful
-`podman machine`: `podman machine set --rootful`). Podman also needs its
-`catatonit` init binary (the `catatonit` package, or `init_path` in
-`containers.conf`). The `krops-toolbox` container carries every required
-lifecycle tool, so nothing else needs to be installed on your host.
+`podman machine`: `podman machine set --rootful`). The `krops-toolbox`
+container carries every required lifecycle tool, so nothing else needs to be
+installed on your host. With Podman, the toolbox wrapper's `--init` also needs
+Podman's `catatonit` init binary (the `catatonit` package, or `init_path` in
+`containers.conf`).
 
 ```sh
 git clone https://github.com/polarsquad/krops.git

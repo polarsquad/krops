@@ -145,6 +145,9 @@ jobs:
       - name: Verify only actions join the GitHub Actions group
         run: python3 tests/test-renovate-actions-grouping.py
 
+      - name: Verify every mise pin waits out mise self-update's release-age gate (#889)
+        run: python3 tests/test-renovate-mise-release-age.py
+
       - name: Verify every Renovate replacement template round-trips its match
         run: python3 tests/test-renovate-replace-templates.py
 

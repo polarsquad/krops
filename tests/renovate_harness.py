@@ -261,6 +261,7 @@ for (const dependency of dependencies) {
     results.push({
         groupName: result.groupName ?? null,
         extractVersion: result.extractVersion ?? null,
+        minimumReleaseAge: result.minimumReleaseAge ?? null,
         ...Object.fromEntries(separateKeys.map((key) => [key, result[key] ?? null])),
     });
 }

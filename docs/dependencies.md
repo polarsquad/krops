@@ -102,6 +102,15 @@ before the merge. A `minimumReleaseAge` of 3 days (npm's unpublish window)
 keeps a freshly published, possibly compromised release from landing on
 `main` unreviewed.
 
+Every `jdx/mise` pin (the `min_version` self-pin in `mise.toml`, the
+Dockerfile's `ARG MISE_VERSION`, and the `jdx/mise-action` `version:` inputs
+in the workflows) waits 48 hours after its release
+([#889](https://github.com/polarsquad/krops/issues/889)). `min_version` is a
+hard floor, and `mise self-update` installs only releases at least 24 hours
+old, so a mise bump merged sooner leaves contributors unable to run mise in
+the checkout until the release ages. The 48 hours guarantee that, once a mise
+bump merges, `mise self-update` already installs the version it requires.
+
 The `kubernetes-version` group ([#142](https://github.com/polarsquad/krops/issues/142)) covers `kindest/node` (docker
 datasource:
 the local-host node image, the `kind-node-image` pin in `bootstrap.toml`, and

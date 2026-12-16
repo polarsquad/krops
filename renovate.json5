@@ -717,6 +717,23 @@
       "matchFileNames": ["mise.toml", ".github/workflows/validate.yml"],
       "allowedVersions": "<25"
     },
+    {
+      // mise.toml's min_version is a hard floor: below it, every mise
+      // command in the checkout fails. `mise self-update` only installs
+      // releases at least 24 hours old, so a pin merged sooner (#821 merged
+      // mise 2026.12.9 five hours after its release) locks contributors out
+      // until the release ages (#889). 48 hours is that 24-hour gate plus a
+      // day of margin. jdx/mise is the depName of every mise pin: the
+      // min_version regex manager, the Dockerfile ARG MISE_VERSION regex
+      // manager, and the jdx/mise-action `version:` inputs (github-actions
+      // uses-with), so they keep moving together in one PR. This is an
+      // installability floor, not a supply-chain policy (#890): a global
+      // minimumReleaseAge must not end up shorter for mise than for the
+      // rest, so delete this rule or keep it at least as long when one lands.
+      "description": "Hold jdx/mise pins until mise self-update (24h release-age gate) can install them (#889)",
+      "matchDepNames": ["jdx/mise"],
+      "minimumReleaseAge": "48 hours"
+    },
     // flux2, sops, age, and aws-cli were previously floating "latest" pins;
     // they are now pinned to concrete versions in mise.toml / mise.aws.toml
     // so Renovate tracks them normally. The zarf local-registry image keeps

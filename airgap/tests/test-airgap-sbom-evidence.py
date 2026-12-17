@@ -50,7 +50,7 @@ exit 0
     if fixed_output:
         env["AIRGAP_SBOM_OUTPUT_DIR"] = str(output)
     result = subprocess.run(["bash", str(scripts / "offline-run.sh"), str(package)],
-                            env=env, capture_output=True, text=True, timeout=30)
+                            check=False, env=env, capture_output=True, text=True, timeout=30)
     expected = output if fixed_output else next(tmpdir.glob("airgap-sbom.*"))
     assert (expected / "evidence.json").is_file(), result.stdout + result.stderr
     assert not fixed_output or not list(tmpdir.glob("airgap-sbom.*"))

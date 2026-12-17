@@ -20,6 +20,8 @@ jobs:
       id-token: write
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 45
+    env:
+      AIRGAP_SBOM_OUTPUT_DIR: ${{ github.workspace }}/airgap-sbom
     services:
       registry:
         image: registry:3.1.4@sha256:478f5cb50b0be69cec368703677c25cfc92f69b47dc35ad0d79f797f461f00d2
@@ -64,6 +66,15 @@ jobs:
         run: |
           airgap/scripts/offline-run.sh airgap/zarf-package-krops-airgap-*.tar.zst
 
+      - name: Require SBOM evidence
+        if: always()
+        run: |
+          if [ ! -d "$AIRGAP_SBOM_OUTPUT_DIR" ] || \
+             [ -z "$(find "$AIRGAP_SBOM_OUTPUT_DIR" -type f -name '*.json' -print -quit)" ]; then
+            echo "::error::No extracted SBOM JSON found in $AIRGAP_SBOM_OUTPUT_DIR"
+            exit 1
+          fi
+
       - name: Store deployment evidence
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -72,7 +83,7 @@ jobs:
           path: |
             /tmp/airgap-offline-run.log
             /tmp/airgap-offline-summary.txt
-            /tmp/airgap-sbom.*
+            ${{ github.workspace }}/airgap-sbom/
             /tmp/airgap-cert-manager-debug.txt
             /tmp/airgap-workload-debug.txt
           if-no-files-found: warn

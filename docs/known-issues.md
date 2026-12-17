@@ -305,6 +305,32 @@ values: `open`, `mitigated`, `upstream-tracked`, `fixed in <PR>`.
   build time, when gcr.io is reachable.
 - **Status**: mitigated
 
+### Exported management kubeconfig uses an in-network kind address
+
+- **What**: after `scripts/toolbox-run.sh bootstrap local-host`, the exported
+  `.kube/krops-mgmt.yaml` points its cluster server at the internal `kind`
+  container network IP (for example `https://10.89.0.6:6443`). Running
+  host-side `kubectl` or `flux` directly against that file times out on
+  macOS (Docker Desktop and Podman machine) and other VM-backed or
+  non-routed container setups.
+- **Where it bites**: local-host, verify and day-2 host CLI operations after a
+  toolbox bootstrap.
+- **Why**: platform constraint. The toolbox exports the kubeconfig from inside
+  the `kind` network where the control-plane load balancer is reachable at its
+  container-network IP, whereas VM-backed engines on macOS do not route that
+  bridge network directly to the host. Sources:
+  [#460](https://github.com/polarsquad/krops/issues/460),
+  [#462](https://github.com/polarsquad/krops/pull/462),
+  [#894](https://github.com/polarsquad/krops/issues/894).
+- **Workaround / status**: copy `.kube/krops-mgmt.yaml` to
+  `.kube/krops-mgmt.host.yaml` and rewrite the server URL to the published
+  loopback port (`127.0.0.1:<port>` from `docker port` or `podman port`), or
+  run `kubectl` inside the toolbox container on `--network kind`. Both steps
+  are now inline in the README quickstart and documented in
+  [Host-side access after a toolbox local-host run
+  (macOS)](./operations.md#host-side-access-after-a-toolbox-local-host-run-macos).
+- **Status**: mitigated
+
 ## Air-gapped (local-host)
 
 Source for all entries in this section: the

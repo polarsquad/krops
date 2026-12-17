@@ -415,19 +415,67 @@ async fn suspend_flux_with(kubectl: &str, target: &K8sTarget) -> Result<()> {
     Ok(())
 }
 
+/// #882: CAPD's name for a workload cluster's load balancer container.
+fn capd_lb_container(cluster: &str) -> String {
+    format!("{cluster}-lb")
+}
+
+/// #882: true when the cluster's CAPD load balancer container exists but
+/// is stopped. CAPD execs into it to rewrite the HAProxy config during a
+/// workload delete, which fails on a stopped container.
+async fn capd_lb_stopped(engine: &str, cluster: &str) -> bool {
+    let lb = capd_lb_container(cluster);
+    let listing = capture_lossy(
+        engine,
+        &[
+            "ps",
+            "-a",
+            "--filter",
+            &format!("name=^{lb}$"),
+            "--filter",
+            "status=exited",
+            "--format",
+            "{{.Names}}",
+        ],
+    )
+    .await;
+    listing.lines().any(|l| l.trim() == lb)
+}
+
+/// #882: best-effort start of a stopped CAPD load balancer so the workload
+/// delete can finish; never returns an error.
+async fn start_stopped_capd_lb(engine: &str, cluster: &str) {
+    if !capd_lb_stopped(engine, cluster).await {
+        return;
+    }
+    let lb = capd_lb_container(cluster);
+    println!(
+        ">>> Starting stopped CAPD load balancer container '{lb}' so CAPD can finish the deletion..."
+    );
+    match run(engine, &["start", &lb]).await {
+        Ok(()) => println!("✓   load balancer container '{lb}' started"),
+        Err(_) => warn(&format!(
+            "could not start '{lb}'; the deletion may time out"
+        )),
+    }
+}
+
 /// Step 2+3 (local-host): delete the CAPD workload clusters and wait for
 /// full deprovision (containers gone), with the script's refusal when a
-/// cluster refuses to die.
+/// cluster refuses to die. A stopped CAPD load balancer is started first,
+/// because CAPD rewrites its HAProxy config during the delete (#882).
 pub async fn delete_capi_workloads(
     target: &K8sTarget,
     workloads: &[String],
     timeout_secs: u64,
+    engine: Option<&str>,
 ) -> Result<()> {
-    delete_capi_workloads_with("kubectl", target, workloads, timeout_secs).await
+    delete_capi_workloads_with("kubectl", engine, target, workloads, timeout_secs).await
 }
 
 async fn delete_capi_workloads_with(
     kubectl: &str,
+    engine: Option<&str>,
     target: &K8sTarget,
     workloads: &[String],
     timeout_secs: u64,
@@ -453,6 +501,9 @@ async fn delete_capi_workloads_with(
                  leaving the management cluster intact (re-run once \
                  'kubectl get cluster {cluster} -n default' works)"
             ),
+        }
+        if let Some(engine) = engine {
+            start_stopped_capd_lb(engine, cluster).await;
         }
         let args = kubectl_args(
             target,
@@ -487,6 +538,17 @@ async fn delete_capi_workloads_with(
                 ),
             }
             if std::time::Instant::now() >= deadline {
+                if let Some(engine) = engine {
+                    if capd_lb_stopped(engine, cluster).await {
+                        let lb = capd_lb_container(cluster);
+                        bail!(
+                            "CAPD workload cluster '{cluster}' did not finish deleting within {timeout_secs}s: \
+                             its load balancer container '{lb}' is stopped, and CAPD cannot update HAProxy \
+                             in a stopped container; run '{engine} start {lb}' and re-run teardown; \
+                             leaving the management cluster intact"
+                        );
+                    }
+                }
                 bail!(
                     "CAPD workload cluster '{cluster}' did not finish deleting within {timeout_secs}s; \
                      leaving the management cluster intact"
@@ -2000,10 +2062,10 @@ pub async fn run_teardown(cfg: &Config, tcfg: &TeardownConfig) -> Result<()> {
             )
             .await;
             if let Some(target) = &target {
-                delete_capi_workloads(target, &td.capi_workloads, 300).await?;
+                delete_capi_workloads(target, &td.capi_workloads, 300, engine.as_deref()).await?;
             }
         } else if let Some(target) = &target {
-            delete_capi_workloads(target, &td.capi_workloads, 300).await?;
+            delete_capi_workloads(target, &td.capi_workloads, 300, engine.as_deref()).await?;
         } else {
             println!(">>> No reachable management cluster; skipping CAPI workload deletion");
         }
@@ -2658,9 +2720,14 @@ mod tests {
             context: "ctx".into(),
         };
         // A failed query must abort (Err), not be treated as "already gone".
-        let res =
-            delete_capi_workloads_with(&bin.to_string_lossy(), &target, &["w".to_string()], 30)
-                .await;
+        let res = delete_capi_workloads_with(
+            &bin.to_string_lossy(),
+            None,
+            &target,
+            &["w".to_string()],
+            30,
+        )
+        .await;
         assert!(
             res.is_err(),
             "a failed 'kubectl get cluster' must not skip the deletion"
@@ -3257,6 +3324,101 @@ mod tests {
         }
         wait_until_executable(&bin);
         bin
+    }
+
+    /// A stub container engine for the stopped-LB paths (#882): `ps`
+    /// prints `exited` one per line only when its argv carries the
+    /// `status=exited` filter, and every non-ps call is appended to
+    /// `log`. Same stub shape as `install_engine_stub`.
+    fn install_exited_engine_stub(
+        dir: &std::path::Path,
+        log: &std::path::Path,
+        exited: &[&str],
+    ) -> std::path::PathBuf {
+        let bin = dir.join("engine-exited");
+        let names = exited
+            .iter()
+            .map(|n| format!("'{n}'"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let script = format!(
+            "#!/usr/bin/env sh\n[ -n \"${{STUB_PROBE:-}}\" ] && exit 0\nif [ \"$1\" = \"ps\" ]; then\ncase \" $* \" in\n*status=exited*) printf '%s\\n' {names};;\nesac\nexit 0\nfi\necho \"$@\" >> {log}\nexit 0\n",
+            names = names,
+            log = log.display(),
+        );
+        std::fs::write(&bin, script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        wait_until_executable(&bin);
+        bin
+    }
+
+    /// #882: the stopped-LB probe matches only the exact `<cluster>-lb`
+    /// name, so `ww-lb` and the node containers never count for `w`, and
+    /// a start is issued only for a stopped LB.
+    #[tokio::test]
+    async fn capd_lb_stopped_matches_only_the_exact_lb_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("engine.log");
+        let bin =
+            install_exited_engine_stub(tmp.path(), &log, &["w-lb", "w-control-plane-abc", "ww-lb"]);
+        let engine = bin.to_str().unwrap();
+        assert!(capd_lb_stopped(engine, "w").await);
+        assert!(!capd_lb_stopped(engine, "x").await);
+        start_stopped_capd_lb(engine, "w").await;
+        start_stopped_capd_lb(engine, "x").await;
+        let recorded = std::fs::read_to_string(&log).unwrap_or_default();
+        assert!(
+            recorded.contains("start w-lb"),
+            "the stopped LB of the deleted cluster must be started, got: {recorded}"
+        );
+        for unexpected in ["ww-lb", "control-plane", "x-lb"] {
+            assert!(
+                !recorded.contains(unexpected),
+                "no other container may be started, got: {recorded}"
+            );
+        }
+    }
+
+    /// #882: when the delete still times out while the LB is stopped, the
+    /// error names the stopped container and the `start` workaround, and
+    /// the pre-delete start was attempted first.
+    #[tokio::test]
+    async fn capd_lb_stopped_timeout_names_the_workaround() {
+        let tmp = tempfile::tempdir().unwrap();
+        let kc_log = tmp.path().join("kubectl.log");
+        // Every `get cluster` reads Present, so the poll reaches the deadline.
+        let kubectl = kubectl_stub(tmp.path(), &kc_log, "echo w\nexit 0");
+        let engine_log = tmp.path().join("engine.log");
+        let engine = install_exited_engine_stub(tmp.path(), &engine_log, &["w-lb"]);
+        let target = K8sTarget::Kind {
+            context: "ctx".into(),
+        };
+        let res = delete_capi_workloads_with(
+            &kubectl.to_string_lossy(),
+            Some(engine.to_str().unwrap()),
+            &target,
+            &["w".to_string()],
+            0,
+        )
+        .await;
+        let err = res.unwrap_err().to_string();
+        assert!(
+            err.contains("'w-lb' is stopped"),
+            "the timeout must name the stopped container, got: {err}"
+        );
+        assert!(
+            err.contains("start w-lb"),
+            "the timeout must name the workaround, got: {err}"
+        );
+        let recorded = std::fs::read_to_string(&engine_log).unwrap_or_default();
+        assert!(
+            recorded.contains("start w-lb"),
+            "the pre-delete start must have run, got: {recorded}"
+        );
     }
 
     /// #854: the management-container sweep must pass `-v` so the engine

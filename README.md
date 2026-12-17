@@ -96,18 +96,33 @@ cluster, and creates a workload cluster running the Podinfo demo application.
 ### Verify the deployment
 
 Once bootstrap completes, you can inspect the deployed resources. If you have
-the `flux` CLI installed on your host:
+`kubectl` and `flux` installed on your host, create a host-reachable copy of the
+exported management kubeconfig pointed at the published loopback port (works on
+macOS and Linux, with either Docker or Podman):
 
 ```sh
-export KUBECONFIG="$PWD/.kube/krops-mgmt.yaml"
+ENGINE=$(command -v docker || command -v podman)
+cp .kube/krops-mgmt.yaml .kube/krops-mgmt.host.yaml
+PORT=$("$ENGINE" port local-management-lb 6443/tcp | head -1 | sed 's/.*://')
+kubectl config set-cluster local-management \
+  --server="https://127.0.0.1:${PORT}" \
+  --kubeconfig .kube/krops-mgmt.host.yaml
+export KUBECONFIG="$PWD/.kube/krops-mgmt.host.yaml"
 flux get kustomizations
 ```
 
+See [Known issues](docs/known-issues.md#exported-management-kubeconfig-uses-an-in-network-kind-address)
+and [Host-side access after a toolbox local-host run
+(macOS)](docs/operations.md#host-side-access-after-a-toolbox-local-host-run-macos)
+for details.
+
 Alternatively, you can inspect the cluster directly through the toolbox
-container without installing anything on your host:
+container without installing anything on your host (use `podman` in place of
+`docker` on Podman-only hosts):
 
 ```sh
-docker run --rm --init --network kind \
+ENGINE=$(command -v docker || command -v podman)
+"$ENGINE" run --rm --init --network kind \
   -v "$PWD/.kube:/root/.kube" \
   ghcr.io/polarsquad/krops-toolbox:latest \
   kubectl --kubeconfig /root/.kube/krops-mgmt.yaml get clusters -A
@@ -116,20 +131,27 @@ docker run --rm --init --network kind \
 ### Access the workload application
 
 To access the Podinfo demo app running on the workload cluster, export the
-workload kubeconfig and forward the application port using the toolbox:
+workload kubeconfig and forward the application port using the toolbox (the
+commands below detect Docker or Podman automatically):
 
 ```sh
+ENGINE=$(command -v docker || command -v podman)
 export TOOLBOX_IMAGE=ghcr.io/polarsquad/krops-toolbox:latest
+if [ "$(basename "$ENGINE")" = "podman" ]; then
+  ENGINE_SOCK=/run/podman/podman.sock
+else
+  ENGINE_SOCK=/var/run/docker.sock
+fi
 
-docker run --rm --init -it \
+"$ENGINE" run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
-  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "${ENGINE_SOCK}:${ENGINE_SOCK}" \
   -v "$PWD/.kube:/root/.kube" \
   -e KUBECONFIG=/workspace/.kube/krops-mgmt.yaml \
   -e MISE_AUTO_INSTALL=0 --network kind -e KROPS_TOOLBOX=1 \
   --entrypoint mise "$TOOLBOX_IMAGE" -E local-host run kubeconfigs
 
-docker run --rm --init --network kind -p 9898:9898 -v "$PWD:/workspace" -w /workspace \
+"$ENGINE" run --rm --init --network kind -p 9898:9898 -v "$PWD:/workspace" -w /workspace \
   --entrypoint kubectl "$TOOLBOX_IMAGE" --kubeconfig local-workload.kubeconfig \
   port-forward --namespace podinfo --address 0.0.0.0 service/podinfo 9898:9898
 ```
@@ -143,12 +165,6 @@ To remove all local clusters and clean up container resources, run:
 ```sh
 scripts/toolbox-run.sh teardown local-host
 ```
-
-On macOS, the exported management kubeconfig points to the internal `kind`
-Docker network, which Docker Desktop does not route directly to the host. If you
-plan to use host-side tools on macOS, see
-[Host-side access after a toolbox local-host run (macOS)](docs/operations.md#host-side-access-after-a-toolbox-local-host-run-macos).
-Linux hosts route this network directly and require no changes.
 
 ## Supported environments
 

@@ -1327,7 +1327,11 @@ with explicit `-e` entries or a fallback native run for recovery overrides.
 For `local-host`, teardown suspends the workload Kustomization, deletes the
 CAPD workload cluster, waits for its containers to disappear, removes either
 the pre-pivot kind cluster or the post-pivot self-managed management
-containers, and removes `krops-registry` last.
+containers, and removes `krops-registry` last. If a workload cluster's CAPD
+load balancer container is stopped (for example after the Podman machine
+restarted), teardown starts it before the delete, because CAPD rewrites its
+HAProxy config during deletion; if the deletion still times out with the
+container stopped, the error names the `start` command to run.
 
 For `local-talos`, teardown suspends Flux and deletes every CAPI Cluster,
 the management cluster included: the deletion IS the release, and CAPT

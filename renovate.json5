@@ -445,7 +445,10 @@
         "(?:^|\n)(?<depName>(?:[a-zA-Z0-9._-]+(?::[0-9]+)?/)?(?:[^\\s:@#/]+/)*[^\\s:@#/]+):(?<currentValue>[^\\s@:]+)(@(?<currentDigest>sha256:[a-f0-9]+))?[ \t]*(?:#.*)?"
       ],
       "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
+      "versioningTemplate": "docker",
+      // Renovate >=45.14.2 only pinDigest-s what a manager can write (renovatebot/renovate#48586):
+      // the template must write newDigest and round-trip the whole match (test-renovate-replace-templates.py).
+      "autoReplaceStringTemplate": "\n{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{else}}{{#if currentDigest}}@{{{currentDigest}}}{{/if}}{{/if}}"
     },
     {
       "customType": "regex",
@@ -455,7 +458,10 @@
         "(?:^|\\n)(?:[ \\t]*|[^\\n#]*?(?:[ \\t\\\"'=(]|:-))(?<depName>(?:(?:[a-zA-Z0-9][a-zA-Z0-9._-]*\\.[a-zA-Z0-9._-]+|localhost)(?::[0-9]+)?/(?:[a-zA-Z0-9][a-zA-Z0-9._-]*/)*[a-zA-Z0-9][a-zA-Z0-9._-]*|(?:[a-zA-Z0-9][a-zA-Z0-9._-]*/)+[a-zA-Z0-9][a-zA-Z0-9._-]*|registry)):(?<currentValue>[a-zA-Z0-9_][a-zA-Z0-9_.-]*)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
       ],
       "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
+      "versioningTemplate": "docker",
+      // Renovate >=45.14.2 only pinDigest-s what a manager can write (renovatebot/renovate#48586):
+      // the template must write newDigest and round-trip the whole match (test-renovate-replace-templates.py).
+      "autoReplaceStringTemplate": "{{#if currentDigest}}{{#if newDigest}}{{replace currentDigest newDigest (replace currentValue newValue replaceString)}}{{else}}{{replace currentValue newValue replaceString}}{{/if}}{{else}}{{replace currentValue newValue replaceString}}{{#if newDigest}}@{{{newDigest}}}{{/if}}{{/if}}"
     },
     {
       "customType": "regex",
@@ -473,7 +479,10 @@
         "- (?<depName>[a-zA-Z0-9._-]+(?::[0-9]+)?/[a-zA-Z0-9._/-]+):(?<currentValue>[^\\s@]+)(@(?<currentDigest>sha256:[a-f0-9]+))?"
       ],
       "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
+      "versioningTemplate": "docker",
+      // Renovate >=45.14.2 only pinDigest-s what a manager can write (renovatebot/renovate#48586):
+      // the template must write newDigest and round-trip the whole match (test-renovate-replace-templates.py).
+      "autoReplaceStringTemplate": "- {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{else}}{{#if currentDigest}}@{{{currentDigest}}}{{/if}}{{/if}}"
     },
     {
       "customType": "regex",

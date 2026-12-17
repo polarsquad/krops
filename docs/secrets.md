@@ -46,7 +46,7 @@ The commands below use this shell function for brevity:
 ```sh
 export TOOLBOX_IMAGE=ghcr.io/polarsquad/krops-toolbox:latest   # or krops-toolbox:dev
 krops_mise() {
-  docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  docker run --rm --init -it --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "$PWD:/workspace" -w /workspace \
     -e MISE_AUTO_INSTALL=0 -e SOPS_AGE_KEY_FILE=/workspace/age.agekey \
     --entrypoint mise "$TOOLBOX_IMAGE" "$@"

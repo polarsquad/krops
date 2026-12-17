@@ -15,6 +15,9 @@ missing tool instead of fetching it.
 The host needs the repository checkout and a running Docker engine or Podman
 5.5+. On macOS the `podman machine` must be rootful; see
 [Known issues](./known-issues.md#podman-on-macos-needs-a-rootful-podman-machine).
+With Podman, the wrapper's `--init` also needs Podman's `catatonit` init
+binary on the host (the `catatonit` package, or `init_path` in
+`containers.conf`).
 
 The toolbox image is published to `ghcr.io/polarsquad/krops-toolbox` for
 Linux amd64 and arm64 as `X.Y.Z`, `X.Y`, and stable `latest`, signed with
@@ -34,7 +37,7 @@ mkdir -p .kube
 A complete raw Docker run for `local-host` is:
 
 ```sh
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \
@@ -42,7 +45,8 @@ docker run --rm -it \
   "$TOOLBOX_IMAGE" local-host
 ```
 
-This form assumes the standard `/var/run/docker.sock` daemon socket. Use the
+`--init` runs an init process as PID 1, so Ctrl-C reaches the CLI. This
+form assumes the standard `/var/run/docker.sock` daemon socket. Use the
 wrapper below for Docker contexts or Podman installations with a different
 host socket.
 
@@ -64,7 +68,7 @@ set -a
 . ./.env
 set +a
 
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \
@@ -220,7 +224,7 @@ files they write are owned by you:
 
 ```sh
 export TOOLBOX_IMAGE=ghcr.io/polarsquad/krops-toolbox:latest   # or krops-toolbox:dev
-docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/tmp \
+docker run --rm --init -it --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$PWD:/workspace" -w /workspace \
   -e MISE_AUTO_INSTALL=0 \
   --entrypoint mise "$TOOLBOX_IMAGE" run <task> [args]
@@ -231,7 +235,7 @@ Cluster tasks (`mgmt-kubeconfig`, `kubeconfigs`, `oci-push`, the cloud
 kubeconfig directory and the engine socket mounted like the lifecycle run:
 
 ```sh
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \
@@ -920,7 +924,7 @@ export KROPS_OCI_GIT_REF="$(git branch --show-current)"
 export KROPS_OCI_GIT_REF="${KROPS_OCI_GIT_REF:-detached}"
 export KROPS_OCI_SOURCE_URL="$(git config --get remote.origin.url || true)"
 export KROPS_OCI_SOURCE_URL="${KROPS_OCI_SOURCE_URL:-file://$PWD}"
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \
@@ -966,14 +970,14 @@ For the local-host environment, export the CAPD workload kubeconfig after
 kind-network endpoint, so the file is read back through the toolbox too:
 
 ```sh
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \
   -e KUBECONFIG=/workspace/.kube/krops-mgmt.yaml \
   -e MISE_AUTO_INSTALL=0 --network kind -e KROPS_TOOLBOX=1 \
   --entrypoint mise "$TOOLBOX_IMAGE" -E local-host run kubeconfigs
-docker run --rm --network kind -v "$PWD:/workspace" -w /workspace \
+docker run --rm --init --network kind -v "$PWD:/workspace" -w /workspace \
   --entrypoint kubectl "$TOOLBOX_IMAGE" --kubeconfig local-workload.kubeconfig get nodes
 ```
 
@@ -997,7 +1001,7 @@ On an engine-only host, publish the port from a toolbox run on the kind
 network instead:
 
 ```sh
-docker run --rm -it --network kind -p 9898:9898 \
+docker run --rm --init -it --network kind -p 9898:9898 \
   -v "$PWD:/workspace" -w /workspace -e MISE_AUTO_INSTALL=0 \
   --entrypoint kubectl "$TOOLBOX_IMAGE" --kubeconfig local-workload.kubeconfig \
   port-forward --namespace podinfo --address 0.0.0.0 service/podinfo 9898:9898
@@ -1080,7 +1084,7 @@ The unaffected alternative is a one-off toolbox container attached to the
 `kind` network, where the recorded address resolves with no rewrite:
 
 ```sh
-docker run --rm -it --network kind \
+docker run --rm --init -it --network kind \
   -v "$PWD/.kube:/root/.kube" \
   -e KUBECONFIG=/root/.kube/krops-mgmt.yaml \
   --entrypoint flux \
@@ -1159,7 +1163,7 @@ kubeconfig with its kind-network endpoint and use it from host `kubectl`
 without a port mapping:
 
 ```sh
-docker run --rm --network kind -v "$PWD:/workspace" -w /workspace \
+docker run --rm --init --network kind -v "$PWD:/workspace" -w /workspace \
   -e KUBECONFIG=/workspace/.kube/krops-mgmt.yaml \
   --entrypoint clusterctl "$TOOLBOX_IMAGE" get kubeconfig local-workload -n default > local-workload.kubeconfig
 kubectl --kubeconfig local-workload.kubeconfig port-forward -n podinfo service/podinfo 9898:9898
@@ -1179,14 +1183,14 @@ For the local-host end-to-end chain:
 
 ```sh
 TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh bootstrap local-host
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \
   -e KUBECONFIG=/workspace/.kube/krops-mgmt.yaml \
   -e MISE_AUTO_INSTALL=0 --network kind -e KROPS_TOOLBOX=1 \
   --entrypoint mise "$TOOLBOX_IMAGE" -E local-host run kubeconfigs
-docker run --rm --network kind -v "$PWD:/workspace" -w /workspace \
+docker run --rm --init --network kind -v "$PWD:/workspace" -w /workspace \
   --entrypoint flux "$TOOLBOX_IMAGE" --kubeconfig local-workload.kubeconfig get all --all-namespaces
 # then the port-forward from the section above, and browse to http://localhost:9898
 ```
@@ -1372,7 +1376,7 @@ toolchain can run the same task in the toolbox, redirecting the uv
 environment off the mount:
 
 ```sh
-docker run --rm -v "$PWD:/workspace" -w /workspace \
+docker run --rm --init -v "$PWD:/workspace" -w /workspace \
   -e MISE_AUTO_INSTALL=0 -e UV_PROJECT_ENVIRONMENT=/tmp/krops-venv \
   --entrypoint mise "$TOOLBOX_IMAGE" run validate
 ```

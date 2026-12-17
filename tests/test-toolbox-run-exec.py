@@ -122,12 +122,25 @@ def test_docker_run_has_no_selinux_override() -> None:
         raise AssertionError(f"docker run must not change SELinux labelling: {args}")
 
 
+def test_init_process_is_pid_1() -> None:
+    # The entrypoint execs the CLI, which would be PID 1; the kernel drops
+    # SIGINT/SIGTERM for a PID 1 without a handler. --init puts tini
+    # (Docker) or catatonit (Podman) in PID 1 so Ctrl-C reaches the CLI.
+    for engine in ("docker", "podman"):
+        args = run_args(run_once({}, engine=engine)[0])
+        if args.count("--init") != 1:
+            raise AssertionError(f"{engine} run must pass --init exactly once: {args}")
+        if args.index("--init") > args.index("krops-toolbox:test"):
+            raise AssertionError(f"--init must precede the image: {args}")
+
+
 def main() -> int:
     tests = [
         test_image_and_cli_args_reach_docker,
         test_operator_override_of_immutable_key_warns_and_is_ignored,
         test_podman_disables_selinux_labels_before_the_image,
         test_docker_run_has_no_selinux_override,
+        test_init_process_is_pid_1,
     ]
     failed = 0
     for test in tests:

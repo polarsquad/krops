@@ -33,9 +33,9 @@ reconciles the workload Azure resources from
   ```sh
   export AZURE_SUBSCRIPTION_ID=<id>
   mkdir -p "$HOME/.krops-azure"
-  docker run --rm -it -v "$HOME/.krops-azure:/root/.azure" \
+  docker run --rm --init -it -v "$HOME/.krops-azure:/root/.azure" \
     --entrypoint az "$TOOLBOX_IMAGE" login --use-device-code
-  docker run --rm -it -v "$PWD:/workspace" -w /workspace \
+  docker run --rm --init -it -v "$PWD:/workspace" -w /workspace \
     -v "$HOME/.krops-azure:/root/.azure" \
     -e AZURE_SUBSCRIPTION_ID -e MISE_AUTO_INSTALL=0 \
     --entrypoint mise "$TOOLBOX_IMAGE" -E azure run azure-bootstrap
@@ -79,7 +79,7 @@ credentials at all.
 ```sh
 scripts/toolbox-run.sh bootstrap azure   # kind + Flux + CAPZ; then pivot into swedencentral-management
 export KUBECONFIG="$PWD/.kube/krops-mgmt.yaml"   # written by the pivot, context krops-mgmt
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v "$PWD/.kube:/root/.kube" \
   -e KUBECONFIG=/workspace/.kube/krops-mgmt.yaml -e KUBECONFIG_FILE=/root/.kube/krops-workloads.yaml \

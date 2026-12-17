@@ -78,7 +78,9 @@ You can test the entire workflow on your local machine in a few minutes. You
 need only a container engine: Docker, or Podman 5.5+ (on macOS, a rootful
 `podman machine`: `podman machine set --rootful`). The `krops-toolbox`
 container carries every required lifecycle tool, so nothing else needs to be
-installed on your host.
+installed on your host. With Podman, the toolbox wrapper's `--init` also needs
+Podman's `catatonit` init binary (the `catatonit` package, or `init_path` in
+`containers.conf`).
 
 ```sh
 git clone https://github.com/polarsquad/krops.git
@@ -105,7 +107,7 @@ Alternatively, you can inspect the cluster directly through the toolbox
 container without installing anything on your host:
 
 ```sh
-docker run --rm --network kind \
+docker run --rm --init --network kind \
   -v "$PWD/.kube:/root/.kube" \
   ghcr.io/polarsquad/krops-toolbox:latest \
   kubectl --kubeconfig /root/.kube/krops-mgmt.yaml get clusters -A
@@ -119,7 +121,7 @@ workload kubeconfig and forward the application port using the toolbox:
 ```sh
 export TOOLBOX_IMAGE=ghcr.io/polarsquad/krops-toolbox:latest
 
-docker run --rm -it \
+docker run --rm --init -it \
   -v "$PWD:/workspace" -w /workspace \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/.kube:/root/.kube" \
@@ -127,7 +129,7 @@ docker run --rm -it \
   -e MISE_AUTO_INSTALL=0 --network kind -e KROPS_TOOLBOX=1 \
   --entrypoint mise "$TOOLBOX_IMAGE" -E local-host run kubeconfigs
 
-docker run --rm --network kind -p 9898:9898 -v "$PWD:/workspace" -w /workspace \
+docker run --rm --init --network kind -p 9898:9898 -v "$PWD:/workspace" -w /workspace \
   --entrypoint kubectl "$TOOLBOX_IMAGE" --kubeconfig local-workload.kubeconfig \
   port-forward --namespace podinfo --address 0.0.0.0 service/podinfo 9898:9898
 ```

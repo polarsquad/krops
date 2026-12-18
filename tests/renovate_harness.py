@@ -425,3 +425,97 @@ process.stdout.write(JSON.stringify(records));
         env={**os.environ, "LOG_LEVEL": "fatal"},
     )
     return json.loads(completed.stdout)
+
+
+def simulate_pin_digest(package_files, repo_root=REPO_ROOT):
+    """Run Renovate's real autoReplace for the pin-append path, offline.
+
+    Every regex manager that can write a digest (its autoReplaceStringTemplate
+    references `newDigest` and one matchStrings entry captures `currentDigest`,
+    the same pair Renovate's own `canWriteDigest` requires) gets its tracked
+    files with every `@sha256:` digest stripped, then each extracted dependency
+    is pinned through `doAutoReplace` as a pinDigest update (newValue unchanged,
+    newDigest synthetic). Renovate re-extracts the written line and throws when
+    it does not carry the new digest, so a template that appends in the wrong
+    place fails here. Returns one record per dependency: the manager
+    description, package file, replaceString, and either ok or the error.
+    """
+    executable = shutil.which("renovate")
+    if executable is None:
+        raise RuntimeError("renovate must be installed and on PATH")
+    renovate_root = Path(executable).resolve().parent.parent
+    script = r"""
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const [root, repoRoot, filesJson] = process.argv.slice(1);
+const require = createRequire(`${root}/package.json`);
+const JSON5 = require('json5');
+const load = (p) => import(pathToFileURL(`${root}/dist/${p}`).href);
+const { GlobalConfig } = await load('config/global.js');
+const { getConfig } = await load('config/defaults.js');
+const defaults = getConfig();
+const { extractPackageFile } = await load('modules/manager/index.js');
+const { doAutoReplace } = await load('workers/repository/update/branch/auto-replace.js');
+const localDir = fs.mkdtempSync(path.join(os.tmpdir(), 'krops-pindigest-'));
+GlobalConfig.set({ localDir });
+const { customManagers } = JSON5.parse(fs.readFileSync(`${repoRoot}/renovate.json5`, 'utf8'));
+const NEW_DIGEST = `sha256:${'b'.repeat(64)}`;
+// Same predicate as Renovate's own canWriteDigest: the manager must be able
+// to write a digest back for a ref that has none.
+const canWriteDigest = (m) =>
+    /\bnewDigest\b/.test(m.autoReplaceStringTemplate ?? '') &&
+    (m.matchStrings ?? []).some((s) => s.includes('(?<currentDigest>'));
+const records = [];
+for (const manager of customManagers.filter((m) => m.customType === 'regex' && canWriteDigest(m))) {
+    const patterns = manager.managerFilePatterns.map((p) => new RegExp(p.slice(1, -1)));
+    for (const packageFile of JSON.parse(filesJson)) {
+        if (!patterns.some((re) => re.test(packageFile))) continue;
+        const content = fs.readFileSync(`${repoRoot}/${packageFile}`, 'utf8')
+            .replace(/@sha256:[a-f0-9]{64}/g, '');
+        const config = { ...defaults, ...manager, manager: 'regex' };
+        const extracted = await extractPackageFile('regex', content, packageFile, config);
+        for (const [depIndex, dep] of (extracted?.deps ?? []).entries()) {
+            if (dep.currentDigest) continue;
+            const upgrade = {
+                ...config, ...extracted, ...dep, packageFile, depIndex,
+                newValue: dep.currentValue, newDigest: NEW_DIGEST,
+                isPinDigest: true, updateType: 'pinDigest',
+            };
+            delete upgrade.deps;
+            const record = { manager: manager.description, packageFile, replaceString: dep.replaceString };
+            fs.mkdirSync(path.dirname(path.join(localDir, packageFile)), { recursive: true });
+            fs.writeFileSync(path.join(localDir, packageFile), content);
+            // The dependency owns one occurrence of replaceString; accept an append at any.
+            const candidates = [];
+            for (let at = content.indexOf(dep.replaceString); at !== -1; at = content.indexOf(dep.replaceString, at + 1)) {
+                candidates.push(content.slice(0, at) + dep.replaceString + '@' + NEW_DIGEST + content.slice(at + dep.replaceString.length));
+            }
+            try {
+                const updated = await doAutoReplace(upgrade, content, false);
+                record.ok = candidates.includes(updated);
+                if (!record.ok) {
+                    let from = 0;
+                    while (from < content.length && content[from] === updated[from]) from += 1;
+                    record.error = `pin append differs from replaceString@newDigest near: ${JSON.stringify(updated.slice(Math.max(0, from - 40), from + 80))}`;
+                }
+            } catch (err) {
+                record.ok = false;
+                record.error = String(err.message ?? err);
+            }
+            records.push(record);
+        }
+    }
+}
+fs.rmSync(localDir, { recursive: true, force: true });
+process.stdout.write(JSON.stringify(records));
+"""
+    completed = subprocess.run(
+        ["node", "--input-type=module", "-e", script,
+         str(renovate_root), str(repo_root), json.dumps(package_files)],
+        text=True, capture_output=True, check=True,
+        env={**os.environ, "LOG_LEVEL": "fatal"},
+    )
+    return json.loads(completed.stdout)

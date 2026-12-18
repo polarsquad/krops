@@ -627,3 +627,23 @@ by the registry; this section is the canonical copy of its entries).
   `podman system connection list`). The wrapper's error
   names both.
 - **Status**: mitigated
+
+### A newly added unpinned virtualized-e2e image ref gets no digest-pin proposal
+
+- **What**: the `virtualized-e2e/**/*.yaml.tmpl` custom manager in
+  `renovate.json5` captures `currentDigest` but has no
+  `autoReplaceStringTemplate`, so Renovate marks every ref it extracts
+  without a digest as digest-pinning-unsupported and proposes no `pinDigest`
+  update for it.
+- **Where it bites**: the virtualized e2e harness templates, at Renovate
+  proposal time (nothing fails in CI; the pin proposal is simply missing).
+- **Why**: upstream behavior change. Since Renovate 45.14.2 a custom regex
+  manager can only propose a pin for a ref that carries no digest when its
+  `autoReplaceStringTemplate` writes `newDigest`
+  ([renovatebot/renovate#48586](https://github.com/renovatebot/renovate/pull/48586)).
+  The three air-gap image managers got such templates in
+  [#899](https://github.com/polarsquad/krops/pull/899); this manager did not.
+- **Workaround / status**: every ref in those templates is already pinned in
+  the file, so digest updates keep being proposed; pin a new ref by hand when
+  adding it. Tracked in [#901](https://github.com/polarsquad/krops/issues/901).
+- **Status**: open

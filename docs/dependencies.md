@@ -184,6 +184,31 @@ release assets and images in one PR instead of two. CAPZ's
 one-minor-at-a-time override (issue #71) only matches the `github-releases`
 datasource, so it is unaffected by the image grouping.
 
+### Digest-writing templates
+
+Renovate 45.14.2 ([renovatebot/renovate#48586](https://github.com/renovatebot/renovate/pull/48586))
+changed what `pinDigests` means for a custom regex manager: a dependency
+without a `currentDigest` is marked digest-pinning-unsupported unless the
+manager can write a digest back, which takes an `autoReplaceStringTemplate`
+that references `newDigest` and a `matchStrings` entry that captures
+`(?<currentDigest>`. `packageRules` cannot override that mark, so a
+template-less manager silently stops proposing pins for every ref that is not
+already pinned while Renovate still exits 0.
+
+The three air-gap image managers (`airgap/images.txt`, `airgap/scripts/*.sh`,
+and the `airgap/zarf.yaml` image refs) carry such a template, so a newly added
+unpinned ref still gets a pin proposal. The scripts manager rewrites inside
+`replaceString` with the `replace` helper because its matches carry variable
+line prefixes; that helper builds an unescaped global regex, so the template
+escapes `.` in the version first (`3.1.4` must not match `3x1y4`).
+`tests/test-renovate-auto-replace.py` covers both the version/digest swap and
+the pin-append path for every such manager.
+
+The `virtualized-e2e/**/*.yaml.tmpl` manager has no template. Its refs are
+digest-pinned in the file, so digest updates keep being proposed, but a newly
+added unpinned ref there would get no pin proposal; that gap is tracked in
+[#901](https://github.com/polarsquad/krops/issues/901).
+
 ## Toolbox release version
 
 The `krops-bootstrap` package version lives in `bootstrap-rs/Cargo.toml`. It is a

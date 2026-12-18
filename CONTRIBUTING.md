@@ -245,7 +245,9 @@ Run the checks that match what you touched. CI runs all of them.
 - `main` accepts no direct pushes, deletions, or force-pushes, and squash
   is the only merge method. Maintainers merge once checks are green and the
   review is resolved, and check that the PR title and description read well
-  as the final commit message before merging.
+  as the final commit message before merging. For Renovate PRs, clear the
+  prefilled commit body, because the description contains full upstream
+  release notes.
 
 ## Testing against real infrastructure
 

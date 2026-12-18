@@ -39,7 +39,7 @@ the best places to start if you are new to the repository.
 | Theme | Issues | Why it matters |
 |---|---|---|
 | Documentation structure | #151, #149, #150, #152 | README, AGENTS.md, and `docs/` overlap and drift; external links are unchecked; `bootstrap.toml` should be the single configuration reference; "environment" is used for two different things |
-| Developer experience | #139, #134, #135, #153, #159 | A stale host toolchain broke a PR once; validation tools should come from mise in CI too; merged branches are not auto-deleted; the commit policy for PRs is under evaluation |
+| Developer experience | #139, #134, #135, #153 | A stale host toolchain broke a PR once; validation tools should come from mise in CI too; merged branches are not auto-deleted |
 | Python quality | #160, #161, #162, #164 | A ruff gate exists (`mise run validate` lints the whole repo for unused imports and `subprocess.run` checks); a pytest runner is not yet applied to `tests/` and `airgap/tests/`; Renovate parser resilience and the Dependency Dashboard are unverified |
 | Air-gap coverage gaps | #170, #136, #137 | The digest gate misses new source types; Renovate cannot pin digests in `airgap/scripts/*.sh`. (#165, #173, and #142 from this theme have landed.) |
 
@@ -174,16 +174,28 @@ Additional conventions:
   (`Refs #74`, `Closes #172`).
 - Write the body for a reader who was not in the room: what was wrong, what
   changed, how it was verified. Merged PRs #171 and #176 are good examples.
-- The single-commit-per-PR question is open (#159). Until it is decided,
-  iterative commits during review are accepted and maintainers choose the
-  merge method. Do not force-push a branch that someone else has commented
-  on unless a maintainer asks for it.
+- Aim for one commit per PR. If the change does not fit in one commit
+  message, it is probably more than one PR (see [Scope](#scope)).
+- Once review has started, push follow-up changes as new commits
+  (`git commit --fixup` is fine) so reviewers can see what changed since
+  their last pass. Do not force-push a branch that someone else has
+  commented on unless a maintainer asks for it.
+- Every PR is squash-merged: `main` gets exactly one commit per PR. The
+  commit title is the PR title and the commit body is the PR description,
+  so write both to the same Conventional Commits standard as a commit.
+  Individual commit messages on the branch, including "wip" and fixups,
+  do not reach `main`.
+- Commit count is not checked in CI. The convention is a nudge toward
+  small PRs, not a gate.
 
 ### Scope
 
 - One logical change per PR. Large features land as a numbered series
   (`(#105, 1/3)`, `2/3`, `3/3`) where each PR is reviewable and mergeable
   on its own.
+- Reviewers may ask for a PR to be split when it is too big to review
+  comfortably. The number of commits does not matter here; the size and
+  spread of the diff does.
 - File each distinct problem you find as its own issue, cross-referenced to
   the issue or PR where you found it. Do not fold unrelated fixes into a
   feature PR.
@@ -230,8 +242,10 @@ Run the checks that match what you touched. CI runs all of them.
 - Review is done against the rendered diff and the evidence in the
   description, not against intent. If a reviewer asks for evidence, add it
   to the PR rather than replying with a description.
-- `main` accepts no direct pushes, deletions, or force-pushes. Maintainers
-  merge once checks are green and the review is resolved.
+- `main` accepts no direct pushes, deletions, or force-pushes, and squash
+  is the only merge method. Maintainers merge once checks are green and the
+  review is resolved, and check that the PR title and description read well
+  as the final commit message before merging.
 
 ## Testing against real infrastructure
 

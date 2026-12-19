@@ -1281,6 +1281,12 @@ TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh teardown local-host
 TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh teardown local-talos
 ```
 
+Teardown first prints `>>> Teardown environment: <name> (from <source>)`.
+A bare `scripts/toolbox-run.sh teardown` resolves to
+`bootstrap.default-environment` (`aws`), and the line says so. A
+`KROPS_PROFILE` from `.env` overrides the positional argument, and the line
+reports the override.
+
 Azure teardown is manual; the CLI prints the steps.
 
 The retained `./teardown.sh` reference path and a native

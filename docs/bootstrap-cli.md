@@ -320,6 +320,25 @@ Recovery details and the warning against deleting moved CAPI objects are in
 krops-bootstrap teardown [PROFILE]
 ```
 
+Teardown's first output line names the resolved environment and where it
+came from, before any preflight check or mutation:
+
+```text
+>>> Teardown environment: <name> (from <source>)
+```
+
+The source is one of:
+
+- `KROPS_PROFILE`, with `; overrides the positional argument '<name>'`
+  appended when a non-empty `KROPS_PROFILE` (for example from `.env`) wins
+  over a different positional argument;
+- `the positional argument`;
+- `the default environment; no environment argument or KROPS_PROFILE given`,
+  when `bootstrap.default-environment` was used.
+
+The default is `aws`, so check this line before the run proceeds. The
+`teardown.sh` reference script prints the same line.
+
 | Variable | Default | Effect |
 |---|---|---|
 | `AWS_ONLY` | `0` | Literal `1` skips Kubernetes steps and runs only the AWS orphan sweep; invalid with `local-host` and `local-talos` |

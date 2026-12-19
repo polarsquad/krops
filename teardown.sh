@@ -24,7 +24,21 @@
 #   AWS_ONLY=1 ./teardown.sh   # AWS orphan cleanup only (skip k8s steps)
 set -euo pipefail
 
-PROFILE="${KROPS_PROFILE:-${1:-aws}}"
+# Same precedence as before (${KROPS_PROFILE:-${1:-aws}}), recording which
+# input won so the first output line names it (issue #879).
+if [ -n "${KROPS_PROFILE:-}" ]; then
+  PROFILE="$KROPS_PROFILE"
+  PROFILE_SOURCE="KROPS_PROFILE"
+  if [ -n "${1:-}" ] && [ "$1" != "$PROFILE" ]; then
+    PROFILE_SOURCE="$PROFILE_SOURCE; overrides the positional argument '$1'"
+  fi
+elif [ -n "${1:-}" ]; then
+  PROFILE="$1"
+  PROFILE_SOURCE="the positional argument"
+else
+  PROFILE=aws
+  PROFILE_SOURCE="the default environment; no environment argument or KROPS_PROFILE given"
+fi
 
 # ── aws CLI wrapper (issue #504) ─────────────────────────────────────────────
 # In the toolbox image `aws` resolves through a mise shim, and the aws-cli
@@ -41,6 +55,8 @@ aws() {
 }
 
 preflight_checks() {
+  echo ">>> Teardown environment: $PROFILE (from $PROFILE_SOURCE)"
+
   case "$PROFILE" in
     local-host|aws) ;;
     *)

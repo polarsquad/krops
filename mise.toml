@@ -1,4 +1,4 @@
-min_version = "2026.12.9"
+min_version = "2026.12.12"
 
 [tools]
 go = "1.27.5"

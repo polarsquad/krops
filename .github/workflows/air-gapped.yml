@@ -38,7 +38,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.1
         with:
-          version: 2026.12.9
+          version: 2026.12.12
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -101,7 +101,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.1
         with:
-          version: 2026.12.9
+          version: 2026.12.12
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -582,7 +582,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.1
         with:
-          version: 2026.12.9
+          version: 2026.12.12
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -661,7 +661,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@v5.6.1
         with:
-          version: 2026.12.9
+          version: 2026.12.12
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

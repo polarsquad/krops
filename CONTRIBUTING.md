@@ -216,6 +216,15 @@ Run the checks that match what you touched. CI runs all of them.
 | `bootstrap.toml` or anything it references | `python3 tests/test-bootstrap-config.py` |
 | `airgap/` | `python3 airgap/tests/test-airgap-image-digests.py --all` for a full audit |
 | Lifecycle scripts or the CLI | A full `local-host` bootstrap and teardown through the toolbox |
+| `.claude/` (the agentic workflow) | `bash .claude/hooks/test-guard-bash.sh`; rerun the eval cases as described in `docs/agentic-workflow.md` |
+
+### Optional: the agentic workflow
+
+Maintainers using Claude Code can run `/issue-to-pr <N>` to have AI
+subagents reproduce, plan, implement, review and verify an issue. A human
+approves the plan and the push, and the result is an ordinary draft PR that
+follows every rule on this page. See
+[the agentic workflow](docs/agentic-workflow.md).
 
 ### Open the pull request
 

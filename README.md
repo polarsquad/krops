@@ -197,6 +197,7 @@ deployment:
 - [Known issues](docs/known-issues.md): known limitations and constraints with linked sources and confirmed status
 - [konflate](docs/konflate.md): rendered pull request reviews and GitHub Actions gating
 - [Air-gapped krops](docs/airgap.md): Zarf bundle generation, offline installation, and update drills
+- [Agentic workflow](docs/agentic-workflow.md): AI subagents take an issue to a draft PR behind two human gates
 
 ## Repository layout
 

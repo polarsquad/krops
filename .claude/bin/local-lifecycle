@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# local-lifecycle – the only way the lifecycle-verifier agent may run the
+# krops toolbox. It allows the local-host environment only, strips cloud
+# credentials from the environment, and refuses to run from the main checkout.
+#
+# Usage, from inside an issue-to-pr worktree:
+#   .claude/bin/local-lifecycle bootstrap local-host
+#   .claude/bin/local-lifecycle teardown local-host
+#   .claude/bin/local-lifecycle teardown --no-profile   # scenario: profile resolution
+#
+# --no-profile runs the verb with no environment argument and KROPS_PROFILE
+# unset, for scenarios that test the CLI's profile resolution (#879). It is
+# safe only because the cloud credentials below are stripped: a fallback to
+# the aws path then cannot reach AWS.
+set -euo pipefail
+
+die() { echo "local-lifecycle: $*" >&2; exit 2; }
+
+[ $# -eq 2 ] || die "usage: local-lifecycle <bootstrap|teardown> <local-host|--no-profile>"
+VERB="$1" TARGET="$2"
+case "$VERB" in bootstrap|teardown) ;; *) die "verb must be bootstrap or teardown, not '$VERB'" ;; esac
+case "$TARGET" in local-host|--no-profile) ;; *) die "only local-host is allowed, not '$TARGET'" ;; esac
+
+TOP="$(git rev-parse --show-toplevel)"
+COMMON="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+[ "$COMMON" != "$TOP/.git" ] || die "run from an issue-to-pr worktree, not the main checkout ($TOP)"
+[ ! -f "$TOP/.env" ] || die "$TOP/.env exists; it overrides the environment, refusing"
+
+# Strip every cloud credential and selector the wrapper could forward.
+for v in $(env | sed -n 's/^\(AWS_[A-Z0-9_]*\|AZURE_[A-Z0-9_]*\|ARM_[A-Z0-9_]*\|GOOGLE_[A-Z0-9_]*\|CLOUDSDK_[A-Z0-9_]*\|KROPS_PROFILE\)=.*/\1/p'); do
+  unset "$v"
+done
+
+cd "$TOP"
+if [ "$TARGET" = --no-profile ]; then
+  exec scripts/toolbox-run.sh "$VERB"
+fi
+exec scripts/toolbox-run.sh "$VERB" local-host

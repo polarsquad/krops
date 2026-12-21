@@ -42,7 +42,7 @@ jobs:
           sudo sysctl -w fs.inotify.max_user_instances=512
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.9
         env:

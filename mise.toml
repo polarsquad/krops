@@ -132,6 +132,11 @@ if ! python3 tests/test-teardown-sh-refuses-capd-world.py; then
   echo "    FAILED: teardown.sh CAPD world refusal" >&2
   fail=1
 fi
+echo "==> teardown.sh aws path refuses a world that is not aws (#941)"
+if ! python3 tests/test-teardown-sh-refuses-non-aws-world.py; then
+  echo "    FAILED: teardown.sh non-aws world refusal" >&2
+  fail=1
+fi
 echo "==> sops-keygen prints the public key"
 if ! python3 tests/test-sops-keygen-prints-public-key.py; then
   echo "    FAILED: sops-keygen public key" >&2

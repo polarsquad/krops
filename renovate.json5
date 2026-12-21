@@ -437,6 +437,7 @@
       "versioningTemplate": "docker"
     },
     // ── airgap image inventory and zarf package ──────────────────────────
+    // Digest-writing templates are required since Renovate 45.14.2: docs/dependencies.md#digest-writing-templates
     {
       "customType": "regex",
       "description": "airgap images.txt container refs",
@@ -445,7 +446,8 @@
         "(?:^|\n)(?<depName>(?:[a-zA-Z0-9._-]+(?::[0-9]+)?/)?(?:[^\\s:@#/]+/)*[^\\s:@#/]+):(?<currentValue>[^\\s@:]+)(@(?<currentDigest>sha256:[a-f0-9]+))?[ \t]*(?:#.*)?"
       ],
       "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "\n{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{else}}{{#if currentDigest}}@{{{currentDigest}}}{{/if}}{{/if}}"
     },
     {
       "customType": "regex",
@@ -455,7 +457,8 @@
         "(?:^|\\n)(?:[ \\t]*|[^\\n#]*?(?:[ \\t\\\"'=(]|:-))(?<depName>(?:(?:[a-zA-Z0-9][a-zA-Z0-9._-]*\\.[a-zA-Z0-9._-]+|localhost)(?::[0-9]+)?/(?:[a-zA-Z0-9][a-zA-Z0-9._-]*/)*[a-zA-Z0-9][a-zA-Z0-9._-]*|(?:[a-zA-Z0-9][a-zA-Z0-9._-]*/)+[a-zA-Z0-9][a-zA-Z0-9._-]*|registry)):(?<currentValue>[a-zA-Z0-9_][a-zA-Z0-9_.-]*)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
       ],
       "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "{{#if currentDigest}}{{#if newDigest}}{{replace currentDigest newDigest (replace (replace '[.]' '[.]' currentValue) newValue replaceString)}}{{else}}{{replace (replace '[.]' '[.]' currentValue) newValue replaceString}}{{/if}}{{else}}{{replace (replace '[.]' '[.]' currentValue) newValue replaceString}}{{#if newDigest}}@{{{newDigest}}}{{/if}}{{/if}}"
     },
     {
       "customType": "regex",
@@ -473,7 +476,8 @@
         "- (?<depName>[a-zA-Z0-9._-]+(?::[0-9]+)?/[a-zA-Z0-9._/-]+):(?<currentValue>[^\\s@]+)(@(?<currentDigest>sha256:[a-f0-9]+))?"
       ],
       "datasourceTemplate": "docker",
-      "versioningTemplate": "docker"
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "- {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{else}}{{#if currentDigest}}@{{{currentDigest}}}{{/if}}{{/if}}"
     },
     {
       "customType": "regex",

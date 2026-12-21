@@ -8,7 +8,7 @@ reconciles the workload Azure resources from
 
 | AWS (`aws`) | Azure (`azure`) |
 |---|---|
-| CAPA, `AWSManagedControlPlane` | CAPZ v1.28.1, `AzureASOManagedControlPlane` (AKS via inline ASO resources) |
+| CAPA, `AWSManagedControlPlane` | CAPZ v1.28.2, `AzureASOManagedControlPlane` (AKS via inline ASO resources) |
 | ACK controllers on the management cluster only (issue [#346](https://github.com/polarsquad/krops/issues/346)) | ASO bundled by CAPZ on the management cluster only (workload release removed, issue [#559](https://github.com/polarsquad/krops/issues/559)) |
 | Static SOPS credentials on the management cluster (no EKS Pod Identity since issue [#346](https://github.com/polarsquad/krops/issues/346)) | Workload identity: user-assigned identity + federated credential + role assignment, reconciled by the ASO bundled with CAPZ on mgmt |
 | S3 bucket | Storage account + blob container |

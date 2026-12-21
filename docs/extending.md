@@ -95,7 +95,7 @@ CAPA is the provider this repo already runs; use it as the template:
 
 ### Azure (CAPZ)
 
-CAPZ v1.28.1 speaks the v1beta1 contract (accepted by CAPI v1.14 until the
+CAPZ v1.28.2 speaks the v1beta1 contract (accepted by CAPI v1.14 until the
 v1beta1 removal) and bundles Azure Service Operator (ASO), which backs the
 managed-AKS path.
 

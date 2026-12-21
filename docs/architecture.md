@@ -221,7 +221,7 @@ create.
 ## Azure environment (azure)
 
 The `azure` environment mirrors `aws`: a disposable kind cluster bootstraps
-Flux, CAPZ v1.28.1 provisions an AKS management cluster (`swedencentral-management`),
+Flux, CAPZ v1.28.2 provisions an AKS management cluster (`swedencentral-management`),
 the pivot moves the management objects into it, and the management cluster's
 ASO (bundled with CAPZ) reconciles the workload Azure resources from
 `mgmt/azure/infrastructure/workload-resources/`.
@@ -262,7 +262,7 @@ flowchart TD
         CM[cert-manager]
         CO[capi-operator]
         CAPIS[capi-system]
-        CAPZS["capz-system (CAPZ v1.28.1 + bundled ASO)"]
+        CAPZS["capz-system (CAPZ v1.28.2 + bundled ASO)"]
         CAAPH[caaph-system]
         AZID["azure-identity (secret-free)<br/>AzureClusterIdentity: WorkloadIdentity"]
         ASOWI["aso-workload-identity<br/>krops-capz + FICs + data RG"]

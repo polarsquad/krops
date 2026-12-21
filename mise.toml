@@ -323,7 +323,10 @@ if [ -f age.agekey ]; then
   echo "age.agekey already exists — refusing to overwrite. Delete it first to regenerate." >&2
   exit 1
 fi
-age-keygen -o age.agekey
+# Classic X25519 key: age >= 1.4.0 defaults to post-quantum keys, whose
+# ~1960-character public key overflows the sops-age secret entry name
+# (keys.<public-key>.agekey). Post-quantum migration: #934.
+age-keygen -pq=false -o age.agekey
 echo
 PUBLIC_KEY=$(age-keygen -y age.agekey)
 echo "Public key: $PUBLIC_KEY"

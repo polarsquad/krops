@@ -88,6 +88,8 @@ jobs:
     needs: build
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
+    env:
+      AIRGAP_SBOM_OUTPUT_DIR: ${{ github.workspace }}/airgap-sbom
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -552,6 +554,15 @@ jobs:
 
           exit "$deploy_result"
 
+      - name: Require isolated SBOM evidence
+        if: always()
+        run: |
+          if [ ! -d "$AIRGAP_SBOM_OUTPUT_DIR" ] || \
+             [ -z "$(find "$AIRGAP_SBOM_OUTPUT_DIR" -type f -name '*.json' -print -quit)" ]; then
+            echo "::error::No extracted SBOM JSON found in $AIRGAP_SBOM_OUTPUT_DIR"
+            exit 1
+          fi
+
       - name: Store isolated deployment evidence
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -560,7 +571,7 @@ jobs:
           path: |
             /tmp/airgap-offline-run.log
             /tmp/airgap-offline-summary.txt
-            /tmp/airgap-sbom.*
+            ${{ github.workspace }}/airgap-sbom/
             /tmp/airgap-public-egress.pcap
             /tmp/airgap-public-egress-all.txt
             /tmp/airgap-public-egress.txt
@@ -648,6 +659,8 @@ jobs:
     needs: build
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
+    env:
+      AIRGAP_SBOM_OUTPUT_DIR: ${{ github.workspace }}/airgap-sbom
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -823,6 +836,15 @@ jobs:
             cat /tmp/airgap-stale-clock-recovery.out
           fi
 
+      - name: Require stale clock SBOM evidence
+        if: always()
+        run: |
+          if [ ! -d "$AIRGAP_SBOM_OUTPUT_DIR" ] || \
+             [ -z "$(find "$AIRGAP_SBOM_OUTPUT_DIR" -type f -name '*.json' -print -quit)" ]; then
+            echo "::error::No extracted SBOM JSON found in $AIRGAP_SBOM_OUTPUT_DIR"
+            exit 1
+          fi
+
       - name: Store stale clock evidence
         # Runs after the clock restore: the runner agent's own TLS
         # verification is time-sensitive, so nothing uploads under a skewed
@@ -834,6 +856,7 @@ jobs:
           path: |
             /tmp/airgap-offline-run.log
             /tmp/airgap-offline-summary.txt
+            ${{ github.workspace }}/airgap-sbom/
             /tmp/airgap-cert-manager-debug.txt
             /tmp/airgap-workload-debug.txt
             /tmp/airgap-stale-clock-skew.out

@@ -188,6 +188,9 @@ Add the checks for the surfaces you changed:
 CI additionally runs YAML lint, external link checks, rendered Flux diffs,
 CI-only Renovate and air-gap gates, and path-selected release or end-to-end
 workflows. Verify checks against the PR head SHA, not an earlier run.
+The air-gapped deployment jobs set `AIRGAP_SBOM_OUTPUT_DIR` to a fixed
+workspace directory, require extracted SBOM JSON, and upload that directory
+as evidence. Local `offline-run.sh` runs use `TMPDIR` when the override is unset.
 
 ## Editing renovate.json5
 

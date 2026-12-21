@@ -19,13 +19,17 @@
 # krops infrastructure is touched.
 #
 # Usage:
-#   ./teardown.sh              # Full teardown (k8s + AWS)
+#   ./teardown.sh aws          # Full teardown (k8s + AWS)
 #   KROPS_PROFILE=local-host ./teardown.sh  # Delete CAPD workload + management cluster
-#   AWS_ONLY=1 ./teardown.sh   # AWS orphan cleanup only (skip k8s steps)
+#   AWS_ONLY=1 ./teardown.sh aws   # AWS orphan cleanup only (skip k8s steps)
+# An environment (argument or KROPS_PROFILE) is required; there is no default (#879).
 set -euo pipefail
 
-# Same precedence as before (${KROPS_PROFILE:-${1:-aws}}), recording which
-# input won so the first output line names it (issue #879).
+# A non-empty KROPS_PROFILE wins over the positional argument, recording
+# which input won so the first output line names it. Teardown has no default
+# environment (issue #879): with neither set (an empty argument counts as
+# none) it refuses. The name is validated here, before the first output
+# line, so an unknown name prints only the error.
 if [ -n "${KROPS_PROFILE:-}" ]; then
   PROFILE="$KROPS_PROFILE"
   PROFILE_SOURCE="KROPS_PROFILE"
@@ -36,9 +40,17 @@ elif [ -n "${1:-}" ]; then
   PROFILE="$1"
   PROFILE_SOURCE="the positional argument"
 else
-  PROFILE=aws
-  PROFILE_SOURCE="the default environment; no environment argument or KROPS_PROFILE given"
+  echo "ERROR: teardown requires an explicit environment; none was given as the argument or in KROPS_PROFILE (expected 'local-host' or 'aws')" >&2
+  exit 1
 fi
+
+case "$PROFILE" in
+  local-host|aws) ;;
+  *)
+    echo "ERROR: unsupported profile '$PROFILE' (expected 'local-host' or 'aws')" >&2
+    exit 1
+    ;;
+esac
 
 # ── aws CLI wrapper (issue #504) ─────────────────────────────────────────────
 # In the toolbox image `aws` resolves through a mise shim, and the aws-cli
@@ -56,14 +68,6 @@ aws() {
 
 preflight_checks() {
   echo ">>> Teardown environment: $PROFILE (from $PROFILE_SOURCE)"
-
-  case "$PROFILE" in
-    local-host|aws) ;;
-    *)
-      echo "ERROR: unsupported profile '$PROFILE' (expected 'local-host' or 'aws')" >&2
-      exit 1
-      ;;
-  esac
 
   if [ "$PROFILE" = local-host ]; then
     if [ "${AWS_ONLY:-0}" = "1" ]; then

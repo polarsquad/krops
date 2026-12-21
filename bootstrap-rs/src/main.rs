@@ -89,36 +89,45 @@ fn resolve_environment(
     positional: Option<&str>,
     config: &BootstrapConfig,
 ) -> Result<String> {
-    resolve_environment_with_source(env, positional, config).map(|(name, _)| name)
+    let name = if let Some(value) = env.filter(|v| !v.is_empty()) {
+        value
+    } else {
+        positional.unwrap_or(&config.bootstrap.default_environment)
+    };
+    config.environment(name).map(|_| name.to_string())
 }
 
-/// Where the resolved environment name came from (issue #879).
+/// Where teardown's environment name came from (issue #879).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ProfileSource {
     /// A non-empty KROPS_PROFILE.
     Env,
     /// The positional argument.
     Positional,
-    /// The config's bootstrap.default-environment.
-    Default,
 }
 
-/// [`resolve_environment`], also reporting which input won, so teardown
-/// can name the environment and its source before it does anything.
-fn resolve_environment_with_source(
+/// Resolve teardown's environment with the same precedence as
+/// [`resolve_environment`] (a non-empty KROPS_PROFILE wins over the
+/// positional argument), also reporting which input won. Unlike bootstrap,
+/// teardown has no default environment (issue #879): a forgotten argument
+/// after a local-host bootstrap used to run the aws path against the local
+/// world. With no non-empty KROPS_PROFILE and no non-empty positional
+/// argument it refuses, listing the valid environments; an unknown name
+/// fails with the usual unsupported-profile error.
+fn resolve_teardown_environment(
     env: Option<&str>,
     positional: Option<&str>,
     config: &BootstrapConfig,
 ) -> Result<(String, ProfileSource)> {
     let (name, source) = if let Some(value) = env.filter(|v| !v.is_empty()) {
         (value, ProfileSource::Env)
-    } else if let Some(value) = positional {
+    } else if let Some(value) = positional.filter(|v| !v.is_empty()) {
         (value, ProfileSource::Positional)
     } else {
-        (
-            config.bootstrap.default_environment.as_str(),
-            ProfileSource::Default,
-        )
+        bail!(
+            "teardown requires an explicit environment; none was given as the argument or in KROPS_PROFILE (expected {})",
+            config.expected_environments()
+        );
     };
     config.environment(name).map(|_| (name.to_string(), source))
 }
@@ -137,9 +146,6 @@ fn teardown_environment_line(
             None => "KROPS_PROFILE".to_string(),
         },
         ProfileSource::Positional => "the positional argument".to_string(),
-        ProfileSource::Default => {
-            "the default environment; no environment argument or KROPS_PROFILE given".to_string()
-        }
     };
     format!(">>> Teardown environment: {name} (from {from})")
 }
@@ -230,7 +236,9 @@ enum SubCommand {
     /// Destroy all infrastructure the bootstrap created, in reverse order.
     Teardown {
         /// Deployment profile (KROPS_PROFILE takes precedence, as
-        /// everywhere else; default: bootstrap.default-environment).
+        /// everywhere else). Required: teardown has no default environment
+        /// and refuses to run without this argument or a non-empty
+        /// KROPS_PROFILE.
         profile: Option<String>,
     },
     /// Discover orphaned AWS resources without deleting them (read-only).
@@ -3235,7 +3243,7 @@ async fn main() -> Result<()> {
     // bootstrap Config resolution (which validates bootstrap/pivot knobs).
     match &cli.command {
         Some(SubCommand::Teardown { profile }) => {
-            let (name, source) = resolve_environment_with_source(
+            let (name, source) = resolve_teardown_environment(
                 std::env::var("KROPS_PROFILE")
                     .ok()
                     .filter(|v| !v.is_empty())
@@ -4647,34 +4655,58 @@ provider-manifests = []
     }
 
     #[test]
-    fn environment_resolution_reports_source() {
+    fn teardown_environment_resolution_requires_explicit_environment() {
+        // Teardown has no default environment (#879): with no non-empty
+        // KROPS_PROFILE and no non-empty positional argument it refuses and
+        // lists the valid environments, instead of falling back to aws.
         let repo = repo_config();
         assert_eq!(
-            resolve_environment_with_source(Some("aws"), Some("local-host"), &repo).unwrap(),
+            resolve_teardown_environment(Some("aws"), Some("local-host"), &repo).unwrap(),
             ("aws".to_string(), ProfileSource::Env)
         );
         assert_eq!(
-            resolve_environment_with_source(Some(""), Some("local-host"), &repo).unwrap(),
+            resolve_teardown_environment(Some(""), Some("local-host"), &repo).unwrap(),
             ("local-host".to_string(), ProfileSource::Positional)
         );
         assert_eq!(
-            resolve_environment_with_source(None, Some("local-host"), &repo).unwrap(),
+            resolve_teardown_environment(None, Some("local-host"), &repo).unwrap(),
             ("local-host".to_string(), ProfileSource::Positional)
         );
-        assert_eq!(
-            resolve_environment_with_source(None, None, &repo).unwrap(),
-            ("aws".to_string(), ProfileSource::Default)
-        );
-        assert_eq!(
-            resolve_environment_with_source(Some(""), None, &repo).unwrap(),
-            ("aws".to_string(), ProfileSource::Default)
-        );
-        assert_eq!(
-            resolve_environment_with_source(Some("bogus"), None, &repo)
-                .unwrap_err()
-                .to_string(),
-            "unsupported profile 'bogus' (expected 'local-host' or 'aws' or 'local-talos' or 'azure' or 'gcp')"
-        );
+        // An empty positional argument counts as none.
+        for (env, positional) in [
+            (None, None),
+            (Some(""), None),
+            (None, Some("")),
+            (Some(""), Some("")),
+        ] {
+            assert_eq!(
+                resolve_teardown_environment(env, positional, &repo)
+                    .unwrap_err()
+                    .to_string(),
+                "teardown requires an explicit environment; none was given as the argument or in KROPS_PROFILE (expected 'local-host' or 'aws' or 'local-talos' or 'azure' or 'gcp')",
+                "env={env:?} positional={positional:?}"
+            );
+        }
+        for (env, positional) in [(Some("bogus"), None), (None, Some("bogus"))] {
+            assert_eq!(
+                resolve_teardown_environment(env, positional, &repo)
+                    .unwrap_err()
+                    .to_string(),
+                "unsupported profile 'bogus' (expected 'local-host' or 'aws' or 'local-talos' or 'azure' or 'gcp')",
+                "env={env:?} positional={positional:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cli_teardown_profile_is_optional_for_clap() {
+        // The refusal comes from resolution, not clap, so a run that
+        // supplies only KROPS_PROFILE (e.g. `mise -E <env>`) still parses.
+        let cli = Cli::try_parse_from(["krops-bootstrap", "teardown"]).unwrap();
+        match cli.command {
+            Some(SubCommand::Teardown { profile }) => assert_eq!(profile, None),
+            other => panic!("expected the teardown subcommand, got {other:?}"),
+        }
     }
 
     #[test]
@@ -4686,10 +4718,6 @@ provider-manifests = []
         assert_eq!(
             teardown_environment_line("local-host", ProfileSource::Positional, Some("local-host")),
             ">>> Teardown environment: local-host (from the positional argument)"
-        );
-        assert_eq!(
-            teardown_environment_line("aws", ProfileSource::Default, None),
-            ">>> Teardown environment: aws (from the default environment; no environment argument or KROPS_PROFILE given)"
         );
         assert_eq!(
             teardown_environment_line("aws", ProfileSource::Env, Some("local-host")),

@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """teardown.sh must print its environment and its source first (#879).
 
-Teardown resolves its environment as ${KROPS_PROFILE:-${1:-aws}}. An
-operator who forgot the argument after a local-host bootstrap got the aws
-path with no hint until a later CAPA wait message. The script now prints
+Teardown resolves its environment from a non-empty KROPS_PROFILE, else the
+positional argument, with no default. An operator who forgot the argument
+after a local-host bootstrap used to get the aws path with no hint until a
+later CAPA wait message. The script now prints
 `>>> Teardown environment: <name> (from <source>)` as its first output
 line, before any check or mutation, using the same wording as the Rust
-CLI (`krops-bootstrap teardown`, covered by its in-file unit tests).
+CLI (`krops-bootstrap teardown`, covered by its in-file unit tests). The
+no-environment refusal is tested in
+tests/test-teardown-sh-requires-environment.py.
 
 Each case runs the real teardown.sh with a fully replaced environment:
 PATH is an empty temporary directory and HOME is a temporary directory.
 With an empty PATH no external tool (kind, kubectl, helm, aws, docker,
-podman) can run, so every case, including the no-argument case that
-resolves to aws, stops in preflight_checks with a "not found" failure
-before any mutation. The test asserts the first stdout line and a
-non-zero exit.
+podman) can run, so every case stops in preflight_checks with a
+"not found" failure before any mutation. The test asserts the first
+stdout line and a non-zero exit.
 """
 import shutil
 import subprocess
@@ -27,13 +29,6 @@ SCRIPT = REPO_ROOT / "teardown.sh"
 PREFIX = ">>> Teardown environment: "
 
 CASES = [
-    (
-        "no argument, no KROPS_PROFILE",
-        {},
-        [],
-        PREFIX
-        + "aws (from the default environment; no environment argument or KROPS_PROFILE given)",
-    ),
     (
         "positional local-host",
         {},

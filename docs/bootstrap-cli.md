@@ -84,7 +84,7 @@ Common examples:
 krops-bootstrap                         # aws bootstrap, then pivot
 krops-bootstrap local-host              # local-host bootstrap, then pivot
 krops-bootstrap --recreate local-host   # rebuild the bootstrap kind cluster
-krops-bootstrap teardown                # aws teardown
+krops-bootstrap teardown aws            # aws teardown
 krops-bootstrap teardown local-host     # local-host teardown
 ```
 
@@ -93,8 +93,10 @@ krops-bootstrap teardown local-host     # local-host teardown
   [`bootstrap.toml`](../bootstrap.toml); the checked-in environments are
   those sections.
 - A non-empty `KROPS_PROFILE` overrides the positional profile. If
-  neither is set, `bootstrap.default-environment` from `bootstrap.toml` is
-  used.
+  neither is set, bootstrap (and `orphans`) use
+  `bootstrap.default-environment` from `bootstrap.toml`. Teardown has no
+  default and refuses to run without an environment (see
+  [Teardown controls and behavior](#teardown-controls-and-behavior)).
 - `--recreate` applies to bootstrap only. Teardown is a subcommand and keeps
   its script-compatible controls in environment variables.
 - There is no pivot subcommand. Pivot is the default exit from bootstrap, and
@@ -332,12 +334,22 @@ The source is one of:
 - `KROPS_PROFILE`, with `; overrides the positional argument '<name>'`
   appended when a non-empty `KROPS_PROFILE` (for example from `.env`) wins
   over a different positional argument;
-- `the positional argument`;
-- `the default environment; no environment argument or KROPS_PROFILE given`,
-  when `bootstrap.default-environment` was used.
+- `the positional argument`.
 
-The default is `aws`, so check this line before the run proceeds. The
-`teardown.sh` reference script prints the same line.
+Teardown has no default environment. With no positional argument and an
+unset or empty `KROPS_PROFILE` (an empty argument counts as none), it exits
+non-zero before this line, any preflight check or any mutation:
+
+```text
+Error: teardown requires an explicit environment; none was given as the argument or in KROPS_PROFILE (expected 'local-host' or 'aws' or 'local-talos' or 'azure' or 'gcp')
+```
+
+An unknown name fails the same way, with
+`unsupported profile '<name>' (expected ...)` and no environment line.
+
+The `teardown.sh` reference script prints the same line. It also refuses
+with the same message, listing only the environments it supports
+(`'local-host' or 'aws'`).
 
 | Variable | Default | Effect |
 |---|---|---|

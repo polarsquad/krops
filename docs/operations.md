@@ -1276,14 +1276,15 @@ for host-side use.
 The wrapper runs the Rust subcommand in the toolbox:
 
 ```sh
-TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh teardown            # aws
+TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh teardown aws
 TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh teardown local-host
 TOOLBOX_IMAGE="$TOOLBOX_IMAGE" scripts/toolbox-run.sh teardown local-talos
 ```
 
 Teardown first prints `>>> Teardown environment: <name> (from <source>)`.
-A bare `scripts/toolbox-run.sh teardown` resolves to
-`bootstrap.default-environment` (`aws`), and the line says so. A
+Teardown has no default environment: a bare `scripts/toolbox-run.sh
+teardown`, or `mise run teardown` without `-E <env>`, exits non-zero before
+any check or mutation and lists the valid environments. A
 `KROPS_PROFILE` from `.env` overrides the positional argument, and the line
 reports the override.
 
@@ -1291,9 +1292,9 @@ Azure teardown is manual; the CLI prints the steps.
 
 The retained `./teardown.sh` reference path and a native
 `krops-bootstrap teardown [PROFILE]` run are the fallbacks. The positional
-profile selects an environment from `bootstrap.toml`. Teardown reads
-resource names and targets from `bootstrap.toml` and discovers where the
-CAPI controllers are running:
+profile (required unless `KROPS_PROFILE` is set) selects an environment
+from `bootstrap.toml`. Teardown reads resource names and targets from
+`bootstrap.toml` and discovers where the CAPI controllers are running:
 
 - the `mgmt` kind cluster before pivot
 - the exported self-managed management kubeconfig after pivot

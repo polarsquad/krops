@@ -122,6 +122,11 @@ if ! python3 tests/test-teardown-sh-announces-environment.py; then
   echo "    FAILED: teardown.sh environment line" >&2
   fail=1
 fi
+echo "==> teardown.sh refuses to run without an environment (#879)"
+if ! python3 tests/test-teardown-sh-requires-environment.py; then
+  echo "    FAILED: teardown.sh environment required" >&2
+  fail=1
+fi
 echo "==> sops-keygen prints the public key"
 if ! python3 tests/test-sops-keygen-prints-public-key.py; then
   echo "    FAILED: sops-keygen public key" >&2

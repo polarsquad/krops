@@ -117,6 +117,11 @@ if ! python3 tests/test-shell-aws-mise-env.py; then
   echo "    FAILED: shell aws MISE_ENV wrapper" >&2
   fail=1
 fi
+echo "==> teardown.sh prints its environment and source first (#879)"
+if ! python3 tests/test-teardown-sh-announces-environment.py; then
+  echo "    FAILED: teardown.sh environment line" >&2
+  fail=1
+fi
 echo "==> sops-keygen prints the public key"
 if ! python3 tests/test-sops-keygen-prints-public-key.py; then
   echo "    FAILED: sops-keygen public key" >&2

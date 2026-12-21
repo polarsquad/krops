@@ -26,7 +26,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: reconcile
-              image: public.ecr.aws/aws-cli/aws-cli:2.44.0@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce
+              image: public.ecr.aws/aws-cli/aws-cli:2.44.5@sha256:ac9e777bb646806860458cb4f10d89301e3208f3c0e8d44dc20fc47af12d0835
               command: ["/bin/bash", "/scripts/reconcile.sh"]
               env:
                 - name: AWS_SHARED_CREDENTIALS_FILE

@@ -102,7 +102,7 @@ managed-AKS path.
 The `azure` environment is the worked example: `mgmt/azure/` (see
 [azure.md](./azure.md)). Reuse it rather than adding CAPZ to `mgmt/aws/`:
 the provider is `capi-providers/capz-system/providers.yaml`
-(`InfrastructureProvider azure` v1.27.0 with `configSecret: capz-variables`
+(`InfrastructureProvider azure` v1.28.2 with `configSecret: capz-variables`
 carrying `ADDITIONAL_ASO_CRDS`), credentials are one SOPS Secret read by
 both `AzureClusterIdentity` and ASO's `credential-from` annotation, and
 clusters use `AzureASOManagedCluster` / `AzureASOManagedControlPlane` /

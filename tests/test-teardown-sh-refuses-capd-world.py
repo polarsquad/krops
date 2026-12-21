@@ -18,7 +18,8 @@ directory with `kubectl`, `kind`, `helm`, `xargs` and `aws`. Every stub
 logs its argv; `aws` exits 1, so AWS is unavailable. No real cluster or
 cloud tool can run. The pass case appends `/usr/bin:/bin` after the stub
 directory so the later steps find coreutils; the stubs still shadow every
-cluster tool.
+cluster tool. The pass case also pins the provider-neutral step 3 wait
+note (#879 item 4).
 """
 import shutil
 import subprocess
@@ -68,6 +69,15 @@ FAIL = (
     "ERROR: cannot list CAPI clusters to check that the controller host is not a "
     "local-host (CAPD) world; nothing was changed (re-run once 'kubectl get "
     "clusters -A' works, or use AWS_ONLY=1 for the AWS orphan sweep only)"
+)
+
+
+# The step 3 wait note. It must not claim that CAPA is deleting AWS
+# resources: the aws path can run against a non-AWS host (#879). Same bytes
+# as CLUSTER_DELETE_WAIT_NOTE in bootstrap-rs/src/teardown.rs.
+WAIT_NOTE = (
+    ">>> (The infrastructure provider deletes each cluster's resources; "
+    "on AWS this typically takes 15–25 minutes)"
 )
 
 
@@ -216,6 +226,10 @@ def main() -> int:
         problems = []
         if "Suspending Flux Kustomizations" not in result.stdout:
             problems.append(f"stdout has no Flux suspension line: {result.stdout!r}")
+        if WAIT_NOTE not in result.stdout.splitlines():
+            problems.append(f"stdout has no provider-neutral wait note: {result.stdout!r}")
+        if "CAPA tears down AWS resources" in result.stdout:
+            problems.append(f"stdout still claims CAPA tears down AWS resources: {result.stdout!r}")
         if "refusing" in result.stderr or "cannot list CAPI clusters to check" in result.stderr:
             problems.append(f"the check refused: {result.stderr!r}")
         if problems:

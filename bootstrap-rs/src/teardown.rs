@@ -560,6 +560,11 @@ async fn delete_capi_workloads_with(
     Ok(())
 }
 
+/// Printed while the aws path waits for the workload clusters to go. The aws
+/// path can run against a host whose clusters are not AWS (#879), so the
+/// note must not claim which provider is doing the work.
+const CLUSTER_DELETE_WAIT_NOTE: &str = "(The infrastructure provider deletes each cluster's resources; on AWS this typically takes 15–25 minutes)";
+
 /// Steps 2+3 (aws): delete every CAPI Cluster except the management
 /// cluster itself (the host), then wait until only the mgmt remains.
 /// Returns true when the workload clusters are confirmed gone. Called only
@@ -599,7 +604,7 @@ async fn delete_aws_workload_clusters_with(
         let _ = run(kubectl, &to_refs(&args)).await;
     }
     println!(">>> Waiting up to {timeout_secs}s for the workload clusters to be deleted...");
-    println!(">>> (This typically takes 15–25 minutes while CAPA tears down AWS resources)");
+    println!(">>> {CLUSTER_DELETE_WAIT_NOTE}");
     let start = std::time::Instant::now();
     let deadline = start + std::time::Duration::from_secs(timeout_secs);
     loop {
@@ -3273,6 +3278,17 @@ mod tests {
         assert!(msg.contains("Refusing to delete the management cluster"));
         assert!(msg.contains("FORCE_KIND_DELETE=1"));
         assert!(msg.contains("kubectl get clusters -A' is empty"));
+    }
+
+    #[test]
+    fn cluster_delete_wait_note_is_provider_neutral() {
+        // Same bytes as the teardown.sh step 3 note (#879), en dash included.
+        assert_eq!(
+            CLUSTER_DELETE_WAIT_NOTE,
+            "(The infrastructure provider deletes each cluster's resources; \
+             on AWS this typically takes 15–25 minutes)"
+        );
+        assert!(!CLUSTER_DELETE_WAIT_NOTE.contains("CAPA tears down"));
     }
 
     #[test]

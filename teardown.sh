@@ -828,7 +828,7 @@ if [ "${AWS_ONLY:-0}" != "1" ]; then
       # destroy the management cluster — otherwise the CAPA controller is gone and
       # AWS resources are orphaned.
       info "Waiting up to ${CLUSTER_DELETE_TIMEOUT}s for all CAPI clusters to be deleted..."
-      info "(This typically takes 15–25 minutes while CAPA tears down AWS resources)"
+      info "(The infrastructure provider deletes each cluster's resources; on AWS this typically takes 15–25 minutes)"
       ELAPSED=0
       INTERVAL=30
       while true; do

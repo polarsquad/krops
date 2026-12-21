@@ -12,10 +12,50 @@ yet must gain `@<newDigest>` in the right place. Every ref in these files is
 already pinned, so the first half never writes through that path.
 """
 
+import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 from renovate_harness import REPO_ROOT, simulate_auto_replace, simulate_pin_digest
+
+
+def check_scripts_template_escape() -> int:
+    """A lookalike tag must survive a scripts-template version bump.
+
+    The airgap scripts template escapes the dots in currentValue before the
+    value becomes the replace pattern, so bumping 3.1.4 cannot also rewrite a
+    lookalike such as 3x1y4. No tracked script line carries a lookalike, so the
+    checks above pass even when that escape is dropped; feed one synthetic line
+    that does, through the same doAutoReplace path.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        shutil.copy2(REPO_ROOT / "renovate.json5", root / "renovate.json5")
+        script = root / "airgap" / "scripts" / "escape-regression.sh"
+        script.parent.mkdir(parents=True)
+        script.write_text(
+            "#!/usr/bin/env bash\n"
+            "save_host_images 3x1y4-3.1.4.tar registry:3.1.4\n"
+        )
+        records = simulate_auto_replace(
+            ["airgap/scripts/escape-regression.sh"], repo_root=root
+        )
+    if not records:
+        print(
+            "escape regression: no airgap scripts dependency extracted",
+            file=sys.stderr,
+        )
+        return 1
+    rewritten = [r for r in records if not r["ok"]]
+    if rewritten:
+        print("escape regression: a lookalike version was rewritten", file=sys.stderr)
+        for r in rewritten:
+            print(f"  - {r['packageFile']}: {r['error']}", file=sys.stderr)
+        return 1
+    print("escape regression: lookalike tag survives a version bump")
+    return 0
 
 
 def main() -> int:
@@ -58,7 +98,7 @@ def main() -> int:
     if missing:
         print(f"pin-append path not covered for: {', '.join(missing)}", file=sys.stderr)
         return 1
-    return 0
+    return check_scripts_template_escape()
 
 
 if __name__ == "__main__":

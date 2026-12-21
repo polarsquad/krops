@@ -95,14 +95,14 @@ CAPA is the provider this repo already runs; use it as the template:
 
 ### Azure (CAPZ)
 
-CAPZ v1.28.1 speaks the v1beta1 contract (accepted by CAPI v1.14 until the
+CAPZ v1.28.2 speaks the v1beta1 contract (accepted by CAPI v1.14 until the
 v1beta1 removal) and bundles Azure Service Operator (ASO), which backs the
 managed-AKS path.
 
 The `azure` environment is the worked example: `mgmt/azure/` (see
 [azure.md](./azure.md)). Reuse it rather than adding CAPZ to `mgmt/aws/`:
 the provider is `capi-providers/capz-system/providers.yaml`
-(`InfrastructureProvider azure` v1.27.0 with `configSecret: capz-variables`
+(`InfrastructureProvider azure` v1.28.2 with `configSecret: capz-variables`
 carrying `ADDITIONAL_ASO_CRDS`), credentials are one SOPS Secret read by
 both `AzureClusterIdentity` and ASO's `credential-from` annotation, and
 clusters use `AzureASOManagedCluster` / `AzureASOManagedControlPlane` /

@@ -725,49 +725,59 @@ _cleanup_cfn_stack() {
     2>/dev/null || warn "  Failed to delete CFN stack $_cfn_stack in $_cfn_region"
 }
 
-# ── CAPD world check (issue #879) ─────────────────────────────────────────────
-# local-host uses the same kind cluster and context names as aws, so the aws
-# path must refuse before any mutation when the current context runs CAPD
-# clusters (infrastructureRef.kind DevCluster, or the deprecated
-# DockerCluster). A failed query refuses too (fail closed). There is no
+# ── aws world check (issues #879, #941) ───────────────────────────────────────
+# Every environment uses the same kind cluster and context names as aws, so
+# the aws path must refuse before any mutation unless every CAPI Cluster on
+# the current context has AWS infrastructure (an allow-list:
+# infrastructureRef.kind AWSManagedCluster or AWSCluster). CAPD (local-host),
+# Tinkerbell (local-talos), CAPZ (azure), CAPG (gcp) and mixed hosts refuse,
+# and so does a Cluster with an empty kind (not yet reconciled) and a failed
+# query (fail closed). No CAPI CRD or no Clusters passes. There is no
 # override: the EXIT trap is disarmed first, so FORCE_KIND_DELETE=1 cannot
 # delete kind on the way out.
-_refuse_capd_world() {
-  _capd_fail_msg="cannot list CAPI clusters to check that the controller host is not a local-host (CAPD) world; nothing was changed (re-run once 'kubectl get clusters -A' works, or use AWS_ONLY=1 for the AWS orphan sweep only)"
-  info "Checking that the controller host is not a local-host (CAPD) world..."
+_refuse_non_aws_world() {
+  _awscheck_fail_msg="cannot list CAPI clusters to check that the controller host is an aws world; nothing was changed (re-run once 'kubectl get clusters -A' works, or use AWS_ONLY=1 for the AWS orphan sweep only)"
+  info "Checking that the controller host is an aws world (every CAPI Cluster has AWS infrastructure)..."
 
-  if ! _capd_resources=$(kubectl api-resources --api-group=cluster.x-k8s.io -o name 2>/dev/null); then
-    _refuse_capd_exit "$_capd_fail_msg"
+  if ! _awscheck_resources=$(kubectl api-resources --api-group=cluster.x-k8s.io -o name 2>/dev/null); then
+    _refuse_non_aws_exit "$_awscheck_fail_msg"
   fi
-  _capd_has_clusters=0
-  while IFS= read -r _capd_res; do
-    if [ "$_capd_res" = "clusters.cluster.x-k8s.io" ]; then
-      _capd_has_clusters=1
+  _awscheck_has_clusters=0
+  while IFS= read -r _awscheck_res; do
+    if [ "$_awscheck_res" = "clusters.cluster.x-k8s.io" ]; then
+      _awscheck_has_clusters=1
     fi
-  done <<< "$_capd_resources"
-  if [ "$_capd_has_clusters" != "1" ]; then
+  done <<< "$_awscheck_resources"
+  if [ "$_awscheck_has_clusters" != "1" ]; then
     return 0
   fi
 
-  if ! _capd_listing=$(kubectl get clusters.cluster.x-k8s.io -A --request-timeout=30s \
+  if ! _awscheck_listing=$(kubectl get clusters.cluster.x-k8s.io -A --request-timeout=30s \
       -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.infrastructureRef.kind}{"\n"}{end}' 2>/dev/null); then
-    _refuse_capd_exit "$_capd_fail_msg"
+    _refuse_non_aws_exit "$_awscheck_fail_msg"
   fi
 
-  _capd_found=""
-  while read -r _capd_ref _capd_kind; do
-    case "$_capd_kind" in
-      DevCluster|DockerCluster)
-        _capd_found="${_capd_found:+$_capd_found, }$_capd_ref ($_capd_kind)"
+  _awscheck_found=""
+  while read -r _awscheck_ref _awscheck_kind; do
+    # The here-string of an empty listing yields one empty line: skip it.
+    [ -n "$_awscheck_ref" ] || continue
+    case "$_awscheck_kind" in
+      AWSManagedCluster|AWSCluster)
+        ;;
+      "")
+        _awscheck_found="${_awscheck_found:+$_awscheck_found, }$_awscheck_ref (no infrastructure kind)"
+        ;;
+      *)
+        _awscheck_found="${_awscheck_found:+$_awscheck_found, }$_awscheck_ref ($_awscheck_kind)"
         ;;
     esac
-  done <<< "$_capd_listing"
-  if [ -n "$_capd_found" ]; then
-    _refuse_capd_exit "refusing the aws teardown: the controller host (the current kubectl context) runs CAPD clusters, so this is a local-host world: $_capd_found; nothing was changed. Run 'teardown local-host' instead (a KROPS_PROFILE in .env overrides the positional argument)"
+  done <<< "$_awscheck_listing"
+  if [ -n "$_awscheck_found" ]; then
+    _refuse_non_aws_exit "refusing the aws teardown: the controller host (the current kubectl context) runs CAPI clusters without AWS infrastructure, so this is not an aws world: $_awscheck_found; nothing was changed. Run the teardown for the environment that created them instead ('teardown local-host' for DevCluster or DockerCluster; a KROPS_PROFILE in .env overrides the positional argument)"
   fi
 }
 
-_refuse_capd_exit() {
+_refuse_non_aws_exit() {
   # Disarm the kind guard: nothing was changed, so the trap must neither
   # delete kind (FORCE_KIND_DELETE=1) nor print its "not confirmed deleted"
   # text.
@@ -780,7 +790,7 @@ _refuse_capd_exit() {
 if [ "${AWS_ONLY:-0}" != "1" ]; then
   # Verify the management cluster is reachable before proceeding.
   if kubectl cluster-info --request-timeout=10s >/dev/null 2>&1; then
-    _refuse_capd_world
+    _refuse_non_aws_world
   else
     warn "Cannot reach the management cluster. It may already be gone."
     warn "Running AWS orphan cleanup only. To skip this warning, set AWS_ONLY=1."

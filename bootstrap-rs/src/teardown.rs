@@ -562,15 +562,8 @@ async fn delete_capi_workloads_with(
 
 /// Steps 2+3 (aws): delete every CAPI Cluster except the management
 /// cluster itself (the host), then wait until only the mgmt remains.
-/// Returns true when the workload clusters are confirmed gone.
-pub async fn delete_aws_workload_clusters(
-    target: &K8sTarget,
-    mgmt_cluster: &str,
-    timeout_secs: u64,
-) -> Result<bool> {
-    delete_aws_workload_clusters_with("kubectl", target, mgmt_cluster, timeout_secs).await
-}
-
+/// Returns true when the workload clusters are confirmed gone. Called only
+/// through `aws_k8s_steps_with`, after the CAPD check.
 async fn delete_aws_workload_clusters_with(
     kubectl: &str,
     target: &K8sTarget,
@@ -659,6 +652,93 @@ async fn delete_aws_workload_clusters_with(
         );
         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
     }
+}
+
+/// Parse a `ns/name kind` listing (`CLUSTER_INFRA_JSONPATH`) into the sorted
+/// `ns/name (Kind)` entries whose infrastructure kind is CAPD. A line with an
+/// empty kind (a topology Cluster not yet reconciled) does not count as CAPD.
+fn capd_clusters(listing: &str) -> Vec<String> {
+    let mut found: Vec<String> = listing
+        .lines()
+        .filter_map(|l| {
+            let mut parts = l.split_whitespace();
+            let name = parts.next()?;
+            let kind = parts.next()?;
+            CAPD_INFRA_KINDS
+                .contains(&kind)
+                .then(|| format!("{name} ({kind})"))
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// Human-readable name of the controller host for error messages.
+fn describe_target(target: &K8sTarget) -> String {
+    match target {
+        K8sTarget::Kind { context } => format!("kind context '{context}'"),
+        K8sTarget::SelfManaged { kubeconfig } => format!("kubeconfig '{kubeconfig}'"),
+    }
+}
+
+/// aws pre-flight (issue #879): refuse before any mutation when the
+/// discovered controller host runs CAPD clusters. local-host uses the same
+/// kind context and mgmt kubeconfig names as aws, so host discovery alone
+/// cannot tell the worlds apart. A failed listing is an unknown state and
+/// refuses too (fail closed, issue #248); `AWS_ONLY=1` skips the k8s steps
+/// and this check. There is no override.
+async fn refuse_capd_world_with(kubectl: &str, target: &K8sTarget) -> Result<()> {
+    println!(">>> Checking that the controller host is not a local-host (CAPD) world...");
+    let args = kubectl_args(
+        target,
+        &[
+            "get",
+            "clusters.cluster.x-k8s.io",
+            "-A",
+            "-o",
+            CLUSTER_INFRA_JSONPATH,
+        ],
+    );
+    let p = probe(kubectl, &args, false, PROBE_REQUEST_TIMEOUT).await;
+    match p.outcome {
+        ProbeOutcome::Absent => Ok(()),
+        ProbeOutcome::Present => {
+            let found = capd_clusters(&p.stdout);
+            if found.is_empty() {
+                return Ok(());
+            }
+            bail!(
+                "refusing the aws teardown: the controller host ({host}) runs CAPD clusters, \
+                 so this is a local-host world: {list}; nothing was changed. \
+                 Run 'teardown local-host' instead (a KROPS_PROFILE in .env overrides the \
+                 positional argument)",
+                host = describe_target(target),
+                list = found.join(", "),
+            )
+        }
+        ProbeOutcome::Error => bail!(
+            "cannot list CAPI clusters to check that the controller host is not a \
+             local-host (CAPD) world; nothing was changed (re-run once \
+             'kubectl get clusters -A' works, or use AWS_ONLY=1 for the AWS orphan \
+             sweep only)"
+        ),
+    }
+}
+
+/// Steps 1-3 (aws, k8s side), in order: refuse a CAPD world, suspend Flux,
+/// then delete the workload clusters and wait. The CAPD check runs before
+/// the first mutation (issue #879). Returns true when the workload clusters
+/// are confirmed gone.
+async fn aws_k8s_steps_with(
+    kubectl: &str,
+    target: &K8sTarget,
+    mgmt_cluster: &str,
+    timeout_secs: u64,
+) -> Result<bool> {
+    refuse_capd_world_with(kubectl, target).await?;
+    suspend_flux_with(kubectl, target).await?;
+    delete_aws_workload_clusters_with(kubectl, target, mgmt_cluster, timeout_secs).await
 }
 
 /// Pure helper: the CAPA ownership tag key for VPC/EIP scoping.
@@ -1690,6 +1770,20 @@ pub async fn cleanup_cfn_stack(stack: &str, region: &str) {
 const NS_NAME_JSONPATH: &str =
     "jsonpath={range .items[*]}{.metadata.namespace}/{.metadata.name}{\"\\n\"}{end}";
 
+/// kubectl jsonpath printing `ns/name kind` per line, where `kind` is the
+/// Cluster's `spec.infrastructureRef.kind` (empty while a topology Cluster is
+/// not yet reconciled). Same single-backslash form as `NS_NAME_JSONPATH`: an
+/// over-escaped string makes kubectl fail, and an empty listing would
+/// silently pass the CAPD check (issue #879).
+const CLUSTER_INFRA_JSONPATH: &str = "jsonpath={range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.infrastructureRef.kind}{\"\\n\"}{end}";
+
+/// Infrastructure kinds that mark a Cluster as CAPD (local-host). CAPD v1.14
+/// creates `DevCluster` objects (the `Dev*` API names that local-host uses);
+/// `DockerCluster` is the deprecated older name and is still served. The aws
+/// environment installs no CAPD provider, so either kind means the controller
+/// host is not an aws world (issue #879).
+const CAPD_INFRA_KINDS: &[&str] = &["DevCluster", "DockerCluster"];
+
 /// Step 5: delete CAPI provider CRs (the operator uninstalls the
 /// controllers), then wait up to the timeout. A failed provider query is an
 /// unknown state, not "no providers" (issue #248), so the function reports
@@ -2270,12 +2364,13 @@ pub async fn run_teardown(cfg: &Config, tcfg: &TeardownConfig) -> Result<()> {
 
     let target = resolve_target(&host, cfg, tcfg);
 
-    // Steps 1-3 (k8s side): suspend Flux, delete workload clusters, wait.
+    // Steps 1-3 (k8s side): refuse a CAPD (local-host) world, suspend Flux,
+    // delete workload clusters, wait.
     let mut clusters_gone = true;
     if !tcfg.aws_only {
         if let Some(target) = &target {
-            suspend_flux(target).await?;
-            clusters_gone = delete_aws_workload_clusters(
+            clusters_gone = aws_k8s_steps_with(
+                "kubectl",
                 target,
                 &env.mgmt_cluster,
                 tcfg.cluster_delete_timeout,
@@ -2905,6 +3000,182 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("cannot list the Flux Kustomizations"));
+    }
+
+    /// A kubectl stub body that answers `get clusters*` with `listing` (one
+    /// `ns/name kind` line per entry) and exits 0 for everything else.
+    fn cluster_listing_body(listing: &[&str]) -> String {
+        let lines: String = listing
+            .iter()
+            .map(|l| format!("     echo '{l}'\n"))
+            .collect();
+        format!(
+            "case \"$*\" in\n  *get*clusters*)\n{lines}     exit 0;;\n  *)\n     exit 0;;\nesac"
+        )
+    }
+
+    /// True when the recorded argv log has any mutating kubectl call.
+    fn mutated(log: &std::path::Path) -> bool {
+        let recorded = std::fs::read_to_string(log).unwrap_or_default();
+        recorded
+            .lines()
+            .any(|l| l.contains(" patch ") || l.contains(" delete "))
+    }
+
+    #[test]
+    fn capd_clusters_matches_dev_and_docker_kinds() {
+        assert_eq!(
+            capd_clusters("default/local-management DevCluster\n"),
+            vec!["default/local-management (DevCluster)".to_string()]
+        );
+        assert_eq!(
+            capd_clusters("default/old DockerCluster\n"),
+            vec!["default/old (DockerCluster)".to_string()]
+        );
+        assert!(capd_clusters("default/eu-north-1-workload AWSManagedCluster\n").is_empty());
+        // Mixed: only the CAPD entries, sorted.
+        assert_eq!(
+            capd_clusters(
+                "default/z-aws AWSManagedCluster\n\
+                 default/local-workload DevCluster\n\
+                 default/local-management DockerCluster\n"
+            ),
+            vec![
+                "default/local-management (DockerCluster)".to_string(),
+                "default/local-workload (DevCluster)".to_string(),
+            ]
+        );
+        // An empty kind column (topology Cluster not yet reconciled) is not CAPD.
+        assert!(capd_clusters("default/pending \n").is_empty());
+        assert!(capd_clusters("").is_empty());
+    }
+
+    #[tokio::test]
+    async fn capd_world_is_refused_before_any_mutation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("argv.log");
+        let bin = kubectl_stub(
+            tmp.path(),
+            &log,
+            &cluster_listing_body(&[
+                "default/local-management DevCluster",
+                "default/local-workload DevCluster",
+            ]),
+        );
+        let target = K8sTarget::Kind {
+            context: "ctx".into(),
+        };
+        let res = aws_k8s_steps_with(
+            &bin.to_string_lossy(),
+            &target,
+            "eu-north-1-management",
+            // 0: if the refusal regresses, the deletion wait loop gives up at
+            // once instead of polling for 10 minutes before the test fails.
+            0,
+        )
+        .await;
+        let msg = res
+            .expect_err("a CAPD world must refuse the aws teardown")
+            .to_string();
+        assert!(msg.contains("teardown local-host"), "got: {msg}");
+        assert!(
+            msg.contains("default/local-management (DevCluster)"),
+            "got: {msg}"
+        );
+        assert!(
+            msg.contains("default/local-workload (DevCluster)"),
+            "got: {msg}"
+        );
+        assert!(msg.contains("nothing was changed"), "got: {msg}");
+        assert!(
+            !mutated(&log),
+            "the refusal must come before Flux suspension and cluster deletion, got: {}",
+            std::fs::read_to_string(&log).unwrap_or_default()
+        );
+    }
+
+    #[tokio::test]
+    async fn mixed_world_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("argv.log");
+        let bin = kubectl_stub(
+            tmp.path(),
+            &log,
+            &cluster_listing_body(&[
+                "default/eu-north-1-management AWSManagedCluster",
+                "default/local-workload DevCluster",
+            ]),
+        );
+        let target = K8sTarget::Kind {
+            context: "ctx".into(),
+        };
+        let res = aws_k8s_steps_with(
+            &bin.to_string_lossy(),
+            &target,
+            "eu-north-1-management",
+            0, // fail fast on regression, see capd_world_is_refused_before_any_mutation
+        )
+        .await;
+        assert!(res.is_err(), "a mixed world must refuse the aws teardown");
+        assert!(!mutated(&log), "a mixed world must not be mutated");
+    }
+
+    #[tokio::test]
+    async fn aws_world_passes_the_capd_check() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("argv.log");
+        let bin = kubectl_stub(
+            tmp.path(),
+            &log,
+            &cluster_listing_body(&["default/eu-north-1-workload AWSManagedCluster"]),
+        );
+        let target = K8sTarget::Kind {
+            context: "ctx".into(),
+        };
+        let res = refuse_capd_world_with(&bin.to_string_lossy(), &target).await;
+        assert!(res.is_ok(), "an aws world must pass, got: {res:?}");
+    }
+
+    #[tokio::test]
+    async fn missing_capi_crd_or_empty_listing_passes_the_capd_check() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("argv.log");
+        let target = K8sTarget::Kind {
+            context: "ctx".into(),
+        };
+        // A successful, empty listing: no Clusters at all.
+        let bin = kubectl_stub(tmp.path(), &log, "exit 0");
+        let res = refuse_capd_world_with(&bin.to_string_lossy(), &target).await;
+        assert!(res.is_ok(), "an empty listing must pass, got: {res:?}");
+        // The CAPI CRD is not installed: nothing can be CAPD.
+        let bin = kubectl_stub(
+            tmp.path(),
+            &log,
+            "echo 'error: the server doesn'\\''t have a resource type \"clusters\"' 1>&2\nexit 1",
+        );
+        let res = refuse_capd_world_with(&bin.to_string_lossy(), &target).await;
+        assert!(res.is_ok(), "a missing CAPI CRD must pass, got: {res:?}");
+    }
+
+    #[tokio::test]
+    async fn failed_cluster_listing_refuses_the_capd_check() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("argv.log");
+        let bin = kubectl_stub(
+            tmp.path(),
+            &log,
+            "echo 'The request could not be satisfied' 1>&2\nexit 1",
+        );
+        let target = K8sTarget::Kind {
+            context: "ctx".into(),
+        };
+        // Fail closed (#879 decision 1): an unknown state is not "no CAPD".
+        let res = refuse_capd_world_with(&bin.to_string_lossy(), &target).await;
+        let msg = res
+            .expect_err("a failed listing must refuse the aws teardown")
+            .to_string();
+        assert!(msg.contains("cannot list CAPI clusters"), "got: {msg}");
+        assert!(!mutated(&log));
     }
 
     #[tokio::test]
@@ -3659,7 +3930,19 @@ mod tests {
 
 #[cfg(test)]
 mod jsonpath_tests {
-    use super::NS_NAME_JSONPATH;
+    use super::{CLUSTER_INFRA_JSONPATH, NS_NAME_JSONPATH};
+
+    #[test]
+    fn cluster_infra_jsonpath_bytes_match() {
+        // Byte-exact argv, same single-backslash form as NS_NAME_JSONPATH: an
+        // over-escaped string makes kubectl fail, and the CAPD check must not
+        // be fed an empty listing (issue #879). The separator is one space.
+        assert_eq!(
+            CLUSTER_INFRA_JSONPATH,
+            "jsonpath={range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.infrastructureRef.kind}{\"\\n\"}{end}"
+        );
+        assert_eq!(CLUSTER_INFRA_JSONPATH.matches('\\').count(), 1);
+    }
 
     #[test]
     fn ns_name_jsonpath_bytes_match_the_live_verified_form() {

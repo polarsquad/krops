@@ -381,6 +381,17 @@ read the skipped Kubernetes side as success; `AWS_ONLY=1` is the explicit
 exit-0 recovery. It then preserves the shell implementation's reverse-order
 and best-effort cleanup semantics.
 
+local-host uses the same kind context and management kubeconfig names as
+`aws`, so discovery alone cannot tell the two worlds apart. On the `aws` path
+(not `AWS_ONLY=1`), teardown therefore lists the CAPI Clusters on the
+discovered host before any mutation. If any of them has CAPD infrastructure
+(`spec.infrastructureRef.kind` `DevCluster` or `DockerCluster`), it exits
+non-zero, names the clusters, says nothing was changed and points to
+`teardown local-host`. A failed listing refuses the same way, because an
+unknown state is not evidence of an `aws` world. There is no override, and
+`FORCE_KIND_DELETE` does not bypass the refusal. `teardown.sh aws` runs the
+same check against the current kubectl context.
+
 Teardown binds every kubectl call to that discovered target (an explicit
 kind context or the management kubeconfig; never the operator's current
 context) and treats a *failed* kubectl query as an unknown state, never as

@@ -1286,7 +1286,10 @@ Teardown has no default environment: a bare `scripts/toolbox-run.sh
 teardown`, or `mise run teardown` without `-E <env>`, exits non-zero before
 any check or mutation and lists the valid environments. A
 `KROPS_PROFILE` from `.env` overrides the positional argument, and the line
-reports the override.
+reports the override. If that override turns a `teardown local-host` into an
+`aws` teardown, the `aws` path refuses before any change when the controller
+host runs CAPD clusters, and points to `teardown local-host`; see
+[Teardown controls and behavior](bootstrap-cli.md#teardown-controls-and-behavior).
 
 Azure teardown is manual; the CLI prints the steps.
 

@@ -328,6 +328,11 @@ if ! uv run python tests/test-toolbox-release-workflow.py; then
   echo "    FAILED: toolbox-release workflow dispatch retry" >&2
   fail=1
 fi
+echo "==> agentic workflow secret scan cases (#906)"
+if ! bash .claude/skills/issue-to-pr/test-scan-public-text.sh; then
+  echo "    FAILED: agentic workflow secret scan" >&2
+  fail=1
+fi
 echo "==> agentic workflow guard hook cases (#906)"
 if ! bash .claude/hooks/test-guard-bash.sh; then
   echo "    FAILED: agentic workflow guard hook" >&2

@@ -34,6 +34,8 @@ One page owns one subject; a fact lives where its subject lives.
 - `dependencies.md`: Renovate-managed updates and the pinning policy.
 - `airgap.md`: the Zarf offline bundle, the offline run, and the update
   drills.
+- `agentic-workflow.md`: the `issue-to-pr` agentic workflow in `.claude/`
+  and its guardrails.
 - `crossplane.md`: the frozen design record for the Crossplane resource
   plane. It records a decided-but-not-implemented design: no live claims,
   updated only when the decision changes.

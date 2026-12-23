@@ -214,10 +214,11 @@ jobs:
           python3 tests/test-oci-push-worktree.py
           python3 tests/test-toolbox-run-azure-session.py
 
-      - name: Agentic workflow guard hook syntax and cases (#906)
+      - name: Agentic workflow guard hook and lifecycle wrapper (#906)
         run: |
-          for script in .claude/hooks/*.sh; do bash -n "$script"; done
+          for script in .claude/hooks/*.sh .claude/bin/local-lifecycle .claude/bin/*.sh; do bash -n "$script"; done
           bash .claude/hooks/test-guard-bash.sh
+          bash .claude/bin/test-local-lifecycle.sh
 
       - name: Toolbox image trusts the checkout mount (#485)
         run: python3 tests/test-toolbox-git-safe-directory.py

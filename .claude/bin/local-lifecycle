@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# local-lifecycle – the only way the lifecycle-verifier agent may run the
+# krops toolbox. It allows the local-host environment only, strips cloud
+# credentials from the environment, and refuses to run from the main checkout.
+#
+# Usage, from inside an issue-to-pr worktree:
+#   .claude/bin/local-lifecycle bootstrap local-host
+#   .claude/bin/local-lifecycle teardown local-host
+#   .claude/bin/local-lifecycle teardown --no-profile   # scenario: profile resolution
+#
+# --no-profile runs teardown with no environment argument and KROPS_PROFILE
+# unset, for scenarios that test the CLI's profile resolution (#879). It is
+# allowed for teardown only: bootstrap without a profile defaults to aws
+# (bootstrap.toml), which would provision billed EKS clusters. Teardown
+# without a profile refuses to run, and the cloud credentials below are
+# stripped as a second layer.
+set -euo pipefail
+
+die() { echo "local-lifecycle: $*" >&2; exit 2; }
+
+USAGE="usage: local-lifecycle bootstrap local-host | teardown <local-host|--no-profile>"
+[ $# -eq 2 ] || die "$USAGE"
+VERB="$1" TARGET="$2"
+case "$VERB $TARGET" in
+  "bootstrap local-host"|"teardown local-host"|"teardown --no-profile") ;;
+  "bootstrap --no-profile") die "--no-profile is for teardown only: bootstrap without a profile defaults to aws" ;;
+  *) die "only local-host is allowed, not '$VERB $TARGET'; $USAGE" ;;
+esac
+
+# Physical paths on both sides: git resolves symlinks in --show-toplevel,
+# so a logical pwd (e.g. /var vs /private/var on macOS) would never match.
+TOP="$(cd "$(git rev-parse --show-toplevel)" && pwd -P)"
+COMMON="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
+[ "$COMMON" != "$TOP/.git" ] || die "run from an issue-to-pr worktree, not the main checkout ($TOP)"
+[ ! -f "$TOP/.env" ] || die "$TOP/.env exists; it overrides the environment, refusing"
+
+# Strip every cloud credential and selector the wrapper could forward. The
+# bash builtins avoid sed, whose BRE alternation (\|) BSD sed on macOS lacks.
+while IFS= read -r v; do
+  case "$v" in
+    AWS_*|AZURE_*|ARM_*|GOOGLE_*|CLOUDSDK_*|KROPS_PROFILE) unset "$v" ;;
+  esac
+done < <(compgen -e)
+
+cd "$TOP"
+if [ "$TARGET" = --no-profile ]; then
+  exec scripts/toolbox-run.sh "$VERB"
+fi
+exec scripts/toolbox-run.sh "$VERB" local-host

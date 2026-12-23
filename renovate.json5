@@ -149,6 +149,16 @@
     },
     {
       "customType": "regex",
+      "description": "mise: jq pin (agentic workflow guard hook, #949)",
+      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
+      "matchStrings": ["jq = \"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "jqlang/jq",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^jq-(?<version>.+)",
+      "autoReplaceStringTemplate": "jq = \"{{newValue}}\""
+    },
+    {
+      "customType": "regex",
       "description": "mise: zarf CLI pin (github backend)",
       "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
       "matchStrings": ["\\[tools\\.\"github:zarf-dev/zarf\"\\]\\nversion = \"(?<currentValue>[^\"]+)\""],

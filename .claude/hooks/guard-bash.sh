@@ -118,12 +118,12 @@ c '(docker|podman)[[:space:]]+(container|image)[[:space:]]+(rm|prune|kill|stop|s
 # ── Lifecycle: lifecycle-verifier only, local-host only, via the wrapper ─────
 if c '(([^[:space:]]*/)?(toolbox-run|bootstrap|pivot|teardown)\.sh\b|([^[:space:]]*/)?krops-bootstrap\b|(ba)?sh[[:space:]]+[^[:space:]]*(toolbox-run|bootstrap|pivot|teardown)\.sh\b|mise[[:space:]]+(-E[[:space:]]+[a-z-]+[[:space:]]+)?run[[:space:]]+(bootstrap|pivot|teardown|aws-e2e|oci-push))'; then
   [ "$agent" = lifecycle-verifier ] || deny "only lifecycle-verifier runs lifecycle commands"
-  deny "run lifecycle commands only as '/Users/.../krops/.claude/bin/local-lifecycle <bootstrap|teardown> <local-host|--no-profile>'"
+  deny "run lifecycle commands only as '/Users/.../krops/.claude/bin/local-lifecycle bootstrap local-host' or '... teardown <local-host|--no-profile>'"
 fi
 if m 'local-lifecycle'; then
   [ "$agent" = lifecycle-verifier ] || deny "only lifecycle-verifier runs lifecycle commands"
-  if grep -oE 'local-lifecycle[^;&|)]*' <<<"$cmd" | grep -qvE '^local-lifecycle[[:space:]]+(bootstrap|teardown)[[:space:]]+(local-host|--no-profile)[[:space:]]*(["'"'"'][[:space:]]*)?([0-9]?>.*)?$'; then
-    deny "allowed forms: local-lifecycle <bootstrap|teardown> <local-host|--no-profile>"
+  if grep -oE 'local-lifecycle[^;&|)]*' <<<"$cmd" | grep -qvE '^local-lifecycle[[:space:]]+(bootstrap[[:space:]]+local-host|teardown[[:space:]]+(local-host|--no-profile))[[:space:]]*(["'"'"'][[:space:]]*)?([0-9]?>.*)?$'; then
+    deny "allowed forms: local-lifecycle bootstrap local-host, local-lifecycle teardown <local-host|--no-profile>"
   fi
 fi
 c '(docker|podman)[[:space:]]+(image[[:space:]]+)?build\b' && [ "$agent" != lifecycle-verifier ] \

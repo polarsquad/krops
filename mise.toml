@@ -32,7 +32,7 @@ env_file = ".env"
 description = "Check scripts and air-gap image pins, cross-check bootstrap config, and build every kustomize overlay"
 run = '''
 fail=0
-for script in bootstrap.sh bootstrap-common.sh pivot.sh teardown.sh scripts/toolbox-run.sh airgap/scripts/*.sh .claude/hooks/*.sh; do
+for script in bootstrap.sh bootstrap-common.sh pivot.sh teardown.sh scripts/toolbox-run.sh airgap/scripts/*.sh .claude/hooks/*.sh .claude/bin/local-lifecycle .claude/bin/*.sh; do
   echo "==> bash -n $script"
   if ! bash -n "$script"; then
     echo "    FAILED: $script" >&2
@@ -316,6 +316,11 @@ fi
 echo "==> agentic workflow guard hook cases (#906)"
 if ! bash .claude/hooks/test-guard-bash.sh; then
   echo "    FAILED: agentic workflow guard hook" >&2
+  fail=1
+fi
+echo "==> agentic workflow local-lifecycle wrapper (#906)"
+if ! bash .claude/bin/test-local-lifecycle.sh; then
+  echo "    FAILED: agentic workflow local-lifecycle wrapper" >&2
   fail=1
 fi
 echo "==> workflow concurrency: main runs never cancelled (#877)"

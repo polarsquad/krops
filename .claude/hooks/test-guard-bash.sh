@@ -80,9 +80,18 @@ run allow lifecycle-verifier Bash  "cd $WT && $LL teardown --no-profile > /r/s1.
 run allow lifecycle-verifier Bash  "kind get clusters; podman ps -a --format '{{.Names}}'"
 run allow lifecycle-verifier Bash  "podman exec local-management-x kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw /readyz"
 run allow lifecycle-verifier Bash  "cd $WT && kubectl --kubeconfig .kube/krops-mgmt.yaml get clusters -A"
+# host kubeconfig copy for macOS (docs/operations.md): copy, read the port, rewrite, read
+run allow lifecycle-verifier Bash  "cp $WT/.kube/krops-mgmt.yaml /Users/someone/repos/krops/.claude/issue-runs/879/lifecycle/krops-mgmt.host.yaml"
+run allow lifecycle-verifier Bash  "PORT=\$(podman port local-management-lb 6443/tcp | head -1 | sed 's/.*://'); kubectl config set-cluster local-management --server=\"https://127.0.0.1:\${PORT}\" --kubeconfig /Users/someone/repos/krops/.claude/issue-runs/879/lifecycle/krops-mgmt.host.yaml"
+run allow lifecycle-verifier Bash  "kubectl --kubeconfig /Users/someone/repos/krops/.claude/issue-runs/879/lifecycle/krops-mgmt.host.yaml get clusters -A"
+run deny  lifecycle-verifier Bash  "kubectl --kubeconfig /Users/someone/repos/krops/.claude/issue-runs/879/lifecycle/krops-mgmt.host.yaml delete cluster local-workload -n default"
 run allow lifecycle-verifier Bash  "kill \$(cat /r/bootstrap.pid)"
 run deny  lifecycle-verifier Bash  "cd $WT && scripts/toolbox-run.sh bootstrap local-host"
 run deny  lifecycle-verifier Bash  "$LL bootstrap aws"
+# --no-profile is teardown-only: bootstrap without a profile defaults to aws
+run deny  lifecycle-verifier Bash  "cd $WT && $LL bootstrap --no-profile > /r/s1.log 2>&1; echo exit=\$?"
+run deny  lifecycle-verifier Bash  "cd $WT && nohup sh -c '$LL bootstrap --no-profile; echo \"exit=\$?\"' > /r/b.log 2>&1 &"
+run allow lifecycle-verifier Bash  "cd $WT && TOOLBOX_IMAGE=krops-toolbox:issue-879 $LL teardown local-host > /r/t.log 2>&1"
 run deny  lifecycle-verifier Bash  "$LL teardown local-host; $LL bootstrap gcp"
 run deny  lifecycle-verifier Bash  "kind delete cluster --name mgmt"
 run deny  lifecycle-verifier Bash  "podman rm -f krops-registry"

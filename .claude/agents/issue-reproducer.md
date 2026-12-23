@@ -65,7 +65,8 @@ commands from the AGENTS.md validation table.
    bug can show on `local-host` and `LIFECYCLE=yes`, write lifecycle
    scenarios that would show it, for the lifecycle-verifier to run (format
    below), and set `status: needs-lifecycle`. Each scenario may only use
-   `local-lifecycle <bootstrap|teardown> <local-host|--no-profile>`,
+   `local-lifecycle bootstrap local-host`,
+   `local-lifecycle teardown <local-host|--no-profile>`,
    read-only `kubectl`, `kind get`, `docker`/`podman ps` and `inspect`, and
    repository scripts that do not mutate. If the bug needs a cloud or
    bare-metal environment, or `LIFECYCLE=no`, report `code-reading-only`.

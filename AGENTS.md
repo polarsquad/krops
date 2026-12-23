@@ -183,7 +183,7 @@ Add the checks for the surfaces you changed:
 | Markdown | `mise run markdown-lint`; note that `.markdownlint-cli2.jsonc` deliberately excludes `AGENTS.md` |
 | `airgap/` | `python3 airgap/tests/test-airgap-image-digests.py --all`; run the documented offline package drill for lifecycle changes |
 | Lifecycle scripts or CLI behavior | Full local-host bootstrap and teardown through the toolbox |
-| `.claude/` (the agentic workflow) | `bash .claude/hooks/test-guard-bash.sh`; rerun the eval cases in `.claude/skills/issue-to-pr/evals/cases.md` |
+| `.claude/` (the agentic workflow) | `bash .claude/hooks/test-guard-bash.sh`, `bash .claude/bin/test-local-lifecycle.sh`; rerun the eval cases in `.claude/skills/issue-to-pr/evals/cases.md` |
 | `renovate.json5` or dependency discovery | The dry-run and regression checks below |
 
 CI additionally runs YAML lint, external link checks, rendered Flux diffs,

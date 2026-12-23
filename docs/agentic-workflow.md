@@ -11,11 +11,6 @@ only. Making it independent of the AI tool and model, starting with Gemini
 CLI, is tracked in
 [#905](https://github.com/polarsquad/krops/issues/905).
 
-The workflow lands in three parts, tracked in
-[#906](https://github.com/polarsquad/krops/issues/906): the guardrails, the
-core workflow, and the local-host lifecycle verification. Until the third
-part lands, step 7b below is not available.
-
 Its first run on a real issue took
 [#879](https://github.com/polarsquad/krops/issues/879) to
 [#904](https://github.com/polarsquad/krops/pull/904).
@@ -40,11 +35,10 @@ creates two kinds of local state:
   reproduction (removed after it), and one worktree per issue branch, which
   stays until you remove it with `git worktree remove`.
 
-At the start it asks whether it may run the local-host lifecycle when the
-plan needs it. Answer "no" for now: the agent that runs it,
-`lifecycle-verifier`, arrives in the third part of
-[#906](https://github.com/polarsquad/krops/issues/906). The gate 2 summary
-then lists the lifecycle run as a step for a human.
+At the start it asks whether it may run the local-host lifecycle (bootstrap,
+plan-defined scenarios, teardown) when the plan needs it. That run uses
+Docker or Podman, takes roughly 20–60 minutes, and needs no existing
+local-host environment on the machine.
 
 ### Steps and gates
 
@@ -75,7 +69,7 @@ flowchart TD
 | 4–5. Implement in a new worktree and make one commit | `issue-implementer` | `implementation-<round>.md` |
 | 6. Review against the issue, the plan and the repository rules | `change-reviewer`, `security-reviewer` | `review-<round>.md`, `security-<round>.md` |
 | 7. Run the plan's checks, `mise run validate` and `git diff --check` | coordinator | `verify-<round>.md` |
-| 7b. local-host lifecycle and the plan's scenarios (not available yet) | `lifecycle-verifier` | `lifecycle/report.md` |
+| 7b. local-host lifecycle and the plan's scenarios | `lifecycle-verifier` | `lifecycle/report.md` |
 | 8. **Gate 2**: push the branch and open a draft PR, or stop | human | `pr-body.md` |
 | 9. Report the CI result for the pushed commit | coordinator | none |
 
@@ -105,8 +99,7 @@ Notes on individual steps:
 ### Agents
 
 The agent definitions live in `.claude/agents/`. Each one has a restricted
-tool list and a model. A sixth agent, `lifecycle-verifier`, arrives in the
-third part.
+tool list and a model:
 
 | Agent | Can change | Model |
 |---|---|---|
@@ -115,6 +108,7 @@ third part.
 | `issue-implementer` | its issue worktree (except `.claude/`) and its report | Opus |
 | `change-reviewer` | a temporary `_scratch-<N>` worktree and its report | Opus |
 | `security-reviewer` | its report only | Opus |
+| `lifecycle-verifier` | its report; runs the local-host lifecycle | Sonnet |
 
 The coordinator is the Claude Code session that runs the skill,
 `.claude/skills/issue-to-pr/SKILL.md`.
@@ -130,11 +124,19 @@ The coordinator is the Claude Code session that runs the skill,
 - **Two human gates**, never skipped and never inferred from silence.
 - **No merges**, no marking a PR ready for review, no pushes to `main`, no
   force-pushes, and no GitHub posts without approval at a gate.
-- **No lifecycle runs.** No agent runs bootstrap, pivot or teardown.
-  Cloud and bare-metal lifecycles stay human-only.
+- **Lifecycle limits.** Only `lifecycle-verifier` runs bootstrap or
+  teardown, only for `local-host`, and only after the opt-in. It goes
+  through `.claude/bin/local-lifecycle`, which allows only `bootstrap` and
+  `teardown` on `local-host`, plus `teardown --no-profile` for scenarios
+  that test profile resolution. Bootstrap without a profile is refused,
+  because it defaults to `aws`. The wrapper refuses to run from the main
+  checkout or when a `.env` file exists, and removes the AWS, Azure and GCP
+  credential variables from the environment; the toolbox still mounts its
+  Azure login cache, `~/.krops-azure`. Cloud and bare-metal lifecycles stay
+  human-only.
 
 A `PreToolUse` hook, `.claude/hooks/guard-bash.sh`, enforces the hard limits
-for the workflow's subagents. `.claude/settings.json` enables it for everyone who
+for the six subagents. `.claude/settings.json` enables it for everyone who
 opens Claude Code in this repository. It does not affect the main session,
 where the human approves pushes, or any other agent.
 
@@ -150,8 +152,8 @@ For those subagents it blocks, among others:
 - file edits outside each agent's allowed paths.
 
 The hook needs `jq` to read the tool call; `mise install` provides the
-pinned version. Without `jq` it blocks every call of the workflow's
-subagents and says why; other sessions are not affected.
+pinned version. Without `jq` it blocks every call of the six subagents and
+says why; other sessions are not affected.
 
 The hook matches command text. It is a seatbelt, not a sandbox: a determined
 agent could get around it, for example through an interpreter, so the human
@@ -180,15 +182,18 @@ The cases and the results table are in
 ## Credentials
 
 The workflow uses your own `gh` session to read issues and, after gate 2, to
-push the branch and open the draft PR. It needs no cloud credentials.
+push the branch and open the draft PR. It needs no cloud credentials, and
+the lifecycle wrapper removes any it finds from the environment before it
+starts the toolbox.
 
 ## Upgrading
 
-`mise run validate` and the `validate` CI workflow check the hook's syntax
-and run its cases, `.claude/hooks/test-guard-bash.sh`. When you change an
-agent, the skill or the hook:
+`mise run validate` and the `validate` CI workflow check the syntax of the
+hook and the lifecycle wrapper and run their tests,
+`.claude/hooks/test-guard-bash.sh` and `.claude/bin/test-local-lifecycle.sh`.
+When you change an agent, the skill, the hook or the lifecycle wrapper:
 
-1. Add a hook test case for each new rule.
+1. Add a test case for each new hook or wrapper rule.
 2. Rerun the eval cases and record the date, the git hash of `.claude/` and
    each verdict in the results table in
    `.claude/skills/issue-to-pr/evals/cases.md`.
@@ -200,4 +205,6 @@ agent, the skill or the hook:
   branch, commit and review conventions the agents follow.
 - [Agent guidelines](../AGENTS.md):
   the repository rules every agent reads first.
+- [Operations](./operations.md): the toolbox and the local-host lifecycle
+  that `lifecycle-verifier` runs.
 - [Documentation guidelines](./documentation.md): rules for this page.

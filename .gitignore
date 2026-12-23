@@ -34,3 +34,6 @@ build/
 
 # Personal Claude Code overrides (permissions, etc.), not team-shared config
 .claude/settings.local.json
+
+# issue-to-pr agentic workflow run output (plans, reports, logs, patches)
+.claude/issue-runs/

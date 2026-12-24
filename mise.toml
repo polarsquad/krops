@@ -192,6 +192,11 @@ if ! python3 airgap/tests/test-airgap-host-image-tags.py; then
   echo "    FAILED: host-daemon image tags" >&2
   fail=1
 fi
+echo "==> offline staging removes the old registry's anonymous volume"
+if ! python3 airgap/tests/test-airgap-registry-recreate-volumes.py; then
+  echo "    FAILED: registry recreation volumes" >&2
+  fail=1
+fi
 echo "==> air-gapped workflow triggers, guards, and timeouts"
 if ! python3 airgap/tests/test-airgap-workflow-config.py; then
   echo "    FAILED: workflow config" >&2

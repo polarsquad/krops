@@ -1500,7 +1500,7 @@ async fn bootstrap_local_registry(
         .contains("\"kind\"");
         if !port_matches || !in_kind_network {
             println!("    Existing registry misconfigured (port or network); recreating...");
-            run(engine, &["rm", "-f", registry_name]).await?;
+            run(engine, &["rm", "-f", "-v", registry_name]).await?;
             let publish = format!("127.0.0.1:{port}:5000");
             capture(
                 engine,
@@ -5417,5 +5417,49 @@ provider-manifests = []
         let result = ack_credentials_from_profile(&encoded);
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("UTF-8"));
+    }
+
+    /// #876: recreating a misconfigured registry must pass `-v`, as teardown
+    /// does (#854), or the old container's anonymous `/var/lib/registry`
+    /// volume leaks. The stub fails `run`, so the function returns right
+    /// after the removal and never reaches the readiness probe or kubectl.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn registry_recreation_removes_anonymous_volumes() {
+        use std::os::unix::fs::PermissionsExt;
+        let cli = Cli::try_parse_from(["krops-bootstrap", "local-host"]).unwrap();
+        let cfg = config_from(&cli, |_| None);
+        let good_port = format!("127.0.0.1:{}", cfg.registry_port);
+        for (case, port, networks) in [
+            ("wrong port", "127.0.0.1:1", r#"{"kind":{}}"#),
+            ("wrong network", good_port.as_str(), r#"{"bridge":{}}"#),
+        ] {
+            let tmp = tempfile::tempdir().unwrap();
+            let log = tmp.path().join("engine.log");
+            let bin = tmp.path().join("engine");
+            std::fs::write(
+                &bin,
+                format!(
+                    "#!/bin/sh\n[ -n \"${{STUB_PROBE:-}}\" ] && exit 0\necho \"$@\" >> '{}'\ncase \"$1\" in\n  ps) echo '{}' ;;\n  port) echo '{port}' ;;\n  inspect) echo '{networks}' ;;\n  run) exit 1 ;;\nesac\nexit 0\n",
+                    log.display(),
+                    cfg.registry_name,
+                ),
+            )
+            .unwrap();
+            std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+            crate::test_support::wait_until_executable(&bin);
+
+            let result =
+                bootstrap_local_registry(&cfg, bin.to_str().unwrap(), &reqwest::Client::new())
+                    .await;
+            assert!(result.is_err(), "{case}: the stubbed `run` must fail");
+            let recorded = std::fs::read_to_string(&log).unwrap();
+            let removals: Vec<_> = recorded.lines().filter(|l| l.starts_with("rm ")).collect();
+            assert_eq!(
+                removals,
+                [format!("rm -f -v {}", cfg.registry_name)],
+                "{case}: the recreation must remove anonymous volumes with the container"
+            );
+        }
     }
 }

@@ -465,8 +465,10 @@ jobs:
               return 1
             fi
             # DNS failure signatures only: a bare "dns" substring matches
-            # coredns pod names in ordinary lifecycle events.
-            dns_events=$("$@" get events -A 2>/dev/null | grep -iE '\bdns\b|no such host|server misbehaving|temporary failure in name resolution|failed to resolve')
+            # coredns pod names in ordinary lifecycle events. Flux ends its
+            # artifact events with the artifact's git remote and branch name;
+            # a "dns" there is not a DNS failure, so drop that text first.
+            dns_events=$("$@" get events -A 2>/dev/null | sed "s/, origin source '.*//" | grep -iE '\bdns\b|no such host|server misbehaving|temporary failure in name resolution|failed to resolve')
             if [ -n "$dns_events" ]; then
               echo "::error::$label: events referencing DNS during the isolated deploy:"
               echo "$dns_events"

@@ -607,7 +607,7 @@ jobs:
           # + one zarf verify extraction (a full unpack of the package;
           # measured 1.7-2.5 GiB for the 1.6 GiB package). verify-package.sh
           # redirects that extraction via zarf --tmpdir to a sibling of the
-          # SBOM dir and removes it on every exit path (zarf 0.88.0 also
+          # SBOM dir and removes it on every exit path (zarf also
           # leaks it on a failed verify, so the cleanup is load-bearing).
           # The fixtures hardlink the pristine package, which only works on
           # the same filesystem, so all test scratch lives under the

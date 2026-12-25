@@ -162,9 +162,9 @@ if ! python3 airgap/tests/test-airgap-verify-identity.py; then
   echo "    FAILED: branch-dispatch signature identity wiring" >&2
   fail=1
 fi
-echo "==> offline SBOM decode (syft update check disabled)"
+echo "==> offline verification contract (order, transparency log, SBOM decode)"
 if ! python3 airgap/tests/test-airgap-verify-offline.py; then
-  echo "    FAILED: offline SBOM decode" >&2
+  echo "    FAILED: offline verification contract" >&2
   fail=1
 fi
 echo "==> shared clusterctl-resolution script"

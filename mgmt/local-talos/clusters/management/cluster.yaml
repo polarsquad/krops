@@ -74,7 +74,7 @@ spec:
       # not at the spec root). Major.minor only: the machine-config contract
       # version, not a specific Talos build.
       # renovate: datasource=github-releases depName=siderolabs/talos
-      talosVersion: v1.14
+      talosVersion: v1.15
       strategicPatches:
         # One machine carries the whole management plane (#105).
         - |

@@ -386,6 +386,49 @@ def check_gate(functions: str, tmp_dir: Path) -> list[str]:
     return failures
 
 
+CLEAN_SCAN_EVENT = (
+    "flux-system   5m   Normal   NewArtifact   ocirepository/flux-system   stored artifact with revision "
+    "'latest@sha256:0123abcd' from 'oci://zarf-docker-registry.zarf.svc.cluster.local:5000/krops-airgap', "
+    "origin source 'https://github.com/lmilbaum/krops', origin revision '{ref}@sha1:0123abcd'"
+)
+CLEAN_SCAN_DNS_BRANCH = CLEAN_SCAN_EVENT.format(ref="throwaway/807-forced-dns-pr")
+CLEAN_SCAN_LOOKUP_FAILURE = "default   5m   Warning   Failed   pod/x   dial tcp: lookup ghcr.io: no such host"
+CLEAN_SCAN_CASES = (
+    ("NewArtifact from main", CLEAN_SCAN_EVENT.format(ref="main"), 0),
+    ("DNS lookup failure", CLEAN_SCAN_LOOKUP_FAILURE, 1),
+    ("NewArtifact from a dns branch", CLEAN_SCAN_DNS_BRANCH, 0),
+    ("Succeeded from a dns branch", CLEAN_SCAN_DNS_BRANCH.replace("NewArtifact", "Succeeded"), 0),
+    (
+        "dns owner and a quote in the branch",
+        CLEAN_SCAN_EVENT.format(ref="it's-dns-pr").replace("github.com/lmilbaum/", "github.com/dns/"),
+        0,
+    ),
+    ("dns branch, then a DNS lookup failure", f"{CLEAN_SCAN_DNS_BRANCH}\n{CLEAN_SCAN_LOOKUP_FAILURE}", 1),
+    ("bare dns word", "default   5m   Warning   DNSConfigForming   pod/x   bad dns config", 1),
+)
+
+
+def check_cluster_clean_scan() -> list[str]:
+    function = shell_function(step_run(DEPLOY_STEP), "assert_cluster_clean")
+    if not function:
+        return ["the deploy step must define assert_cluster_clean"]
+    failures = []
+    # Stands in for kubectl: no degraded pods, the given event lines. Called as the step calls it, on the left of ||.
+    script = HELPER_SHELL + function + (
+        'event=$1\n'
+        'fake_kubectl() { if [ "$2" = events ]; then printf "%s\\n" "$event"; fi; }\n'
+        'assert_cluster_clean "mgmt cluster" fake_kubectl || exit 1\n'
+    )
+    for label, event, want in CLEAN_SCAN_CASES:
+        result = run_bash(script, event)
+        if result.returncode != want:
+            failures.append(
+                f"assert_cluster_clean ({label}): want rc={want}, got rc={result.returncode} "
+                f"{result.stdout.strip()} {result.stderr.strip()}"
+            )
+    return failures
+
+
 def main() -> int:
     failures = []
 
@@ -442,6 +485,7 @@ def main() -> int:
 
     failures.extend(check_dns_guards())
     failures.extend(check_dns_snippets())
+    failures.extend(check_cluster_clean_scan())
 
     if failures:
         print("air-gapped workflow config check FAILED:", file=sys.stderr)

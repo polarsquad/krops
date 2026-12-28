@@ -371,7 +371,9 @@ The job:
    `krops-registry-airgap` container name still resolves from the mgmt
    node, and asserts that no component degraded because of a failed
    lookup: no crash-looping or image-pull-failing pods, and no events
-   mentioning DNS, on both the mgmt cluster and the workload cluster.
+   mentioning DNS, on both the mgmt cluster and the workload cluster. The
+   event check ignores the origin source and revision (the git remote and
+   branch name) that Flux appends to artifact events.
 
 The egress gate is applied after the deploy to the capture. With excludable
 upstreams the capture is read three times. `airgap-public-egress-all.txt` is

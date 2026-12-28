@@ -140,7 +140,7 @@ jobs:
           node-version: 24.24.0
 
       - name: Install Renovate
-        run: npm install --global renovate@45.45.1
+        run: npm install --global renovate@45.51.3
 
       - name: Verify only actions join the GitHub Actions group
         run: python3 tests/test-renovate-actions-grouping.py

@@ -8,6 +8,8 @@ run() {
   local expect="$1" agent="$2" tool="$3" arg="$4" json out got
   if [ "$tool" = Bash ]; then
     json=$(jq -n --arg a "$agent" --arg c "$arg" '{agent_type:$a,tool_name:"Bash",tool_input:{command:$c}}')
+  elif [ "$tool" = Grep ]; then
+    json=$(jq -n --arg a "$agent" --arg p "$arg" '{agent_type:$a,tool_name:"Grep",tool_input:{pattern:"KEY",path:$p}}')
   else
     json=$(jq -n --arg a "$agent" --arg t "$tool" --arg p "$arg" '{agent_type:$a,tool_name:$t,tool_input:{file_path:$p}}')
   fi
@@ -95,6 +97,53 @@ run deny  lifecycle-verifier Bash  "cd $WT && nohup sh -c \"TOOLBOX_IMAGE=x $LL 
 run deny  lifecycle-verifier Bash  "cd $WT && nohup sh -c 'TOOLBOX_IMAGE=x \"\$0\" bootstrap aws' $LL > /r/b.log 2>&1 &"
 run allow issue-planner      Write "/Users/someone/repos/krops/.claude/issue-runs/879/plan.md"
 run deny  security-reviewer  Write "/Users/someone/repos/krops-worktrees/fix/879-x/SECURITY.md"
+# git and gh global flags (review of #945)
+run deny  issue-implementer  Bash  "git -C $WT push origin x"
+run deny  issue-implementer  Bash  "git -C $WT reset --hard"
+run deny  issue-implementer  Bash  "git -c core.pager=cat -C $WT branch -D x"
+run deny  change-reviewer    Bash  "git -C /Users/someone/repos/krops worktree remove $WT"
+run allow change-reviewer    Bash  "git -C /Users/someone/repos/krops worktree remove -f /Users/someone/repos/krops-worktrees/_scratch-879"
+run deny  issue-planner      Bash  "gh -R polarsquad/krops pr create"
+run deny  issue-planner      Bash  "gh pr -R polarsquad/krops comment 1 -b x"
+run deny  issue-planner      Bash  "gh --repo=polarsquad/krops issue comment 1 -b x"
+run deny  issue-planner      Bash  "gh -R polarsquad/krops api -X POST repos/polarsquad/krops/issues/1/comments"
+run allow issue-planner      Bash  "gh -R polarsquad/krops pr view 945 --comments"
+run allow issue-implementer  Bash  "git -C $WT log --oneline origin/main..HEAD"
+# sops: only filestatus; sops-* mise tasks blocked
+run deny  security-reviewer  Bash  "cd $WT && sops decrypt mgmt/aws/x.sops.yaml"
+run deny  security-reviewer  Bash  "sops set mgmt/aws/x.sops.yaml '[\"a\"]' 1"
+run deny  issue-implementer  Bash  "cd $WT && mise run sops-decrypt"
+run deny  issue-implementer  Bash  "mise sops-encrypt"
+run allow security-reviewer  Bash  "sops --version"
+run allow security-reviewer  Bash  "rg -n sops .sops.yaml"
+# Read and Grep on secret files
+run deny  issue-planner      Read  "/Users/someone/repos/krops/.env"
+run deny  issue-planner      Read  "/Users/someone/repos/krops/age.agekey"
+run deny  issue-planner      Read  "/Users/someone/.config/sops/age/keys.txt"
+run deny  issue-planner      Grep  "/Users/someone/repos/krops/.env"
+run allow issue-planner      Read  "/Users/someone/repos/krops/.env.example"
+run allow issue-planner      Grep  "/Users/someone/repos/krops/bootstrap-rs"
+run allow ""                 Read  "/Users/someone/repos/krops/.env"
+# '..' in edit paths
+run deny  issue-implementer  Edit  "/r/krops-worktrees/../krops/bootstrap.toml"
+run deny  issue-planner      Write "/Users/someone/repos/krops/.claude/issue-runs/../settings.json"
+# other command forms of cloud CLIs and kubectl
+run deny  issue-planner      Bash  "mise x -- aws sts get-caller-identity"
+run deny  issue-planner      Bash  "mise exec aws-cli@2 -- aws s3 ls"
+run deny  issue-planner      Bash  "/opt/homebrew/bin/aws s3 ls"
+run deny  issue-planner      Bash  "if true; then aws s3 ls; fi"
+run deny  issue-planner      Bash  "if az account show; then :; fi"
+run deny  lifecycle-verifier Bash  "sh -c 'kubectl delete pod x'"
+run deny  lifecycle-verifier Bash  "kubectl run x --image=busybox"
+run deny  lifecycle-verifier Bash  "kubectl --context kind-mgmt set image deploy/x x=y"
+run deny  lifecycle-verifier Bash  "kubectl rollout restart deploy/x"
+run deny  lifecycle-verifier Bash  "kubectl get pods && kubectl -n flux-system delete pod x"
+run deny  lifecycle-verifier Bash  "podman exec local-management-x kubectl --kubeconfig /etc/kubernetes/admin.conf annotate cluster x a=b"
+run allow lifecycle-verifier Bash  "kubectl rollout status deploy/x -n flux-system"
+run allow lifecycle-verifier Bash  "kubectl get pods -A | grep create"
+run allow lifecycle-verifier Bash  "kubectl -n capi-system logs deploy/capi-controller-manager --tail=50"
+run allow lifecycle-verifier Bash  "kubectl auth can-i delete clusters"
+run allow issue-planner      Bash  "rg -n kubectl docs/"
 # jq missing: block the workflow's subagents, leave other sessions alone
 NOJQ=$(mktemp -d); trap 'rm -rf "$NOJQ"' EXIT
 for t in cat grep; do ln -s "$(command -v "$t")" "$NOJQ/$t"; done
@@ -110,5 +159,21 @@ nojq deny  issue-implementer
 nojq deny  lifecycle-verifier
 nojq allow ""
 nojq allow Explore
+# jq present but failing (for example an untrusted mise shim): same as missing
+BADJQ=$(mktemp -d); trap 'rm -rf "$NOJQ" "$BADJQ"' EXIT
+for t in cat grep; do ln -s "$(command -v "$t")" "$BADJQ/$t"; done
+printf '#!/bin/sh\nexit 1\n' >"$BADJQ/jq"; chmod +x "$BADJQ/jq"
+badjq() {
+  local expect="$1" agent="$2" rc
+  PATH="$BADJQ" "$(command -v bash)" "$HOOK" >/dev/null 2>&1 \
+    <<<"{\"agent_type\":\"$agent\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git push\"}}"
+  rc=$?
+  if { [ "$expect" = deny ] && [ $rc -eq 2 ]; } || { [ "$expect" = allow ] && [ $rc -eq 0 ]; }; then pass=$((pass+1)); else
+    fail=$((fail+1)); printf 'FAIL failing-jq want=%s exit=%s [%s]\n' "$expect" "$rc" "$agent"; fi
+}
+badjq deny  issue-implementer
+badjq deny  lifecycle-verifier
+badjq allow ""
+badjq allow Explore
 
 echo "passed=$pass failed=$fail"; [ "$fail" -eq 0 ]

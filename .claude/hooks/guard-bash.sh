@@ -13,40 +13,69 @@ set -uo pipefail
 input="$(cat)"
 AGENTS='issue-reproducer|issue-planner|issue-implementer|change-reviewer|security-reviewer|lifecycle-verifier'
 
-# Without jq the hook cannot read the call. Fail closed for the workflow's
-# subagents (exit 2 blocks the call and shows the message) and stay out of
-# every other session's way.
-if ! command -v jq >/dev/null 2>&1; then
-  if grep -qE "\"agent_type\"[[:space:]]*:[[:space:]]*\"($AGENTS)\"" <<<"$input"; then
-    echo "Blocked by .claude/hooks/guard-bash.sh: jq is not installed, so the guard cannot check this call. Install jq." >&2
+# If the hook cannot read the call (jq missing, or jq failing, for example an
+# untrusted mise shim), fail closed for the workflow's subagents (exit 2 blocks
+# the call and shows the message) and stay out of every other session's way.
+is_workflow_call() { grep -qE "\"agent_type\"[[:space:]]*:[[:space:]]*\"($AGENTS)\"" <<<"$input"; }
+cannot_check() {
+  if is_workflow_call; then
+    echo "Blocked by .claude/hooks/guard-bash.sh: $1, so the guard cannot check this call." >&2
     exit 2
   fi
   exit 0
-fi
+}
+command -v jq >/dev/null 2>&1 || cannot_check "jq is not installed (run 'mise install')"
+# Read a field of the call; any jq failure blocks a workflow call.
+field() {
+  local out
+  out="$(jq -r "$1" <<<"$input" 2>/dev/null)" || cannot_check "jq failed to parse the tool call"
+  printf '%s' "$out"
+}
 
-agent="$(jq -r '.agent_type // empty' <<<"$input")"
-tool="$(jq -r '.tool_name // empty' <<<"$input")"
+agent="$(field '.agent_type // empty')" || exit $?
+tool="$(field '.tool_name // empty')" || exit $?
 
 case "$agent" in
   issue-reproducer|issue-planner|issue-implementer|change-reviewer|security-reviewer|lifecycle-verifier) ;;
-  *) exit 0 ;;
+  # jq returned no workflow agent, but the raw call names one: do not trust it.
+  *) is_workflow_call && cannot_check "jq returned an unexpected agent_type"
+     exit 0 ;;
 esac
 
 deny() {
-  jq -n --arg r "Blocked by .claude/hooks/guard-bash.sh for $agent: $1" '{
+  local r="Blocked by .claude/hooks/guard-bash.sh for $agent: $1"
+  jq -n --arg r "$r" '{
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
       permissionDecisionReason: $r
     }
-  }'
+  }' 2>/dev/null || { echo "$r" >&2; exit 2; }
   exit 0
 }
+
+# Secret files: .env and age keys (the repo's age.agekey, any *.agekey, and
+# the SOPS default ~/.config/sops/age/keys.txt). .env.example stays readable.
+SECRET_PATH='(^|/)(\.env|[^/]*\.agekey|sops/age/keys\.txt)$'
+
+# ── File reads ────────────────────────────────────────────────────────────────
+case "$tool" in
+  Read|Grep)
+    path="$(field '.tool_input.file_path // .tool_input.path // empty')" || exit $?
+    glob="$(field '.tool_input.glob // empty')" || exit $?
+    if grep -qE "$SECRET_PATH" <<<"$path" || grep -qE '(^|[/{,])(\.env|[^/]*\.agekey|keys\.txt)([},]|$)' <<<"$glob"; then
+      deny "reading .env or age keys is not allowed (local-lifecycle checks .env itself)"
+    fi
+    exit 0 ;;
+esac
 
 # ── File edits ────────────────────────────────────────────────────────────────
 case "$tool" in
   Edit|Write|NotebookEdit)
-    path="$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input")"
+    path="$(field '.tool_input.file_path // .tool_input.notebook_path // empty')" || exit $?
+    case "$path" in
+      */../*|*/..|../*|..) deny "paths containing '..' are not allowed: $path" ;;
+    esac
     case "$agent" in
       issue-implementer)
         case "$path" in
@@ -76,38 +105,80 @@ case "$tool" in
   *) exit 0 ;;
 esac
 
-cmd="$(jq -r '.tool_input.command // empty' <<<"$input")"
+cmd="$(field '.tool_input.command // empty')" || exit $?
 m() { grep -qE -- "$1" <<<"$cmd"; }
 
 # A command position: start of the line or after ; & | ( ` $( and optional
-# prefixes like sudo, nohup, timeout N, env -u X, env X=Y. Matching only here
-# keeps searches such as `rg -n aws bootstrap.toml` from being blocked.
-CP='(^|[;&|(`]|\$\()[[:space:]]*((sudo|nohup|time|exec)[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|timeout[[:space:]]+[^[:space:]]+[[:space:]]+|env([[:space:]]+-u[[:space:]]+[^[:space:]]+|[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*[[:space:]]+)*'
+# prefixes like sudo, nohup, timeout N, env -u X, env X=Y, mise x ... --,
+# shell keywords (if, then, do, ...), then an optional directory path
+# (/opt/homebrew/bin/aws). Matching only here keeps searches such as
+# `rg -n aws bootstrap.toml` from being blocked.
+CP='(^|[;&|(`]|\$\()[[:space:]]*((sudo|nohup|time|exec|command|nice|if|then|else|elif|do|while|until|!|\{)[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|timeout[[:space:]]+[^[:space:]]+[[:space:]]+|env([[:space:]]+-u[[:space:]]+[^[:space:]]+|[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*[[:space:]]+|mise[[:space:]]+(x|exec)([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+--[[:space:]]+)*([^[:space:];&|()`]*/)?'
 # Commands hidden in `sh -c '...'` / `bash -c "..."` start after the quote.
 SHC='\b(ba|z)?sh[[:space:]]+-[a-z]*c[[:space:]]+.*'
 
 c() { m "${CP}$1" || m "${SHC}['\"][[:space:]]*$1"; }
 
+# git and gh accept global flags before the subcommand: git -C <dir> push,
+# gh -R <repo> pr create, gh pr -R <repo> comment.
+GIT='git([[:space:]]+(-[Cc][[:space:]]+[^[:space:]]+|-[^[:space:]]+))*[[:space:]]+'
+R='([[:space:]]+(-R|--repo)([[:space:]]+|=)[^[:space:]]+)*'
+GH="gh${R}[[:space:]]+"
+
+# kubectl: allow only read verbs. Checks every kubectl call at a command
+# position, inside sh -c '...' and after docker/podman exec <container>.
+kubectl_mutates() {
+  local seg verb sub skip tok
+  local -a toks
+  while IFS= read -r seg; do
+    seg="${seg#*kubectl}"
+    read -ra toks <<<"$seg"
+    verb='' sub='' skip=0
+    for tok in "${toks[@]}"; do
+      if [ "$skip" = 1 ]; then skip=0; continue; fi
+      case "$tok" in
+        --*=*|-?=*) continue ;;
+        --kubeconfig|--context|--cluster|--user|--namespace|-n|--server|-s|--token|--as|--as-group|--request-timeout|--cache-dir|-v)
+          [ -z "$verb" ] && skip=1; continue ;;
+        -*) continue ;;
+      esac
+      if [ -z "$verb" ]; then verb="$tok"; else sub="$tok"; break; fi
+    done
+    case "$verb" in
+      ''|get|describe|logs|explain|api-resources|api-versions|version|cluster-info|top|wait|events|config) ;;
+      auth) case "$sub" in can-i|whoami) ;; *) return 0 ;; esac ;;
+      rollout) case "$sub" in status|history) ;; *) return 0 ;; esac ;;
+      *) return 0 ;;
+    esac
+  done < <(grep -oE "(${CP}|${SHC}['\"][[:space:]]*|(docker|podman)[[:space:]]+exec[[:space:]][^;&|]*[[:space:]])kubectl([[:space:]]+[^;&|)\`]*)?" <<<"$cmd")
+  return 1
+}
+
+# sops: only `sops filestatus` (and --version) is allowed.
+sops_other_than_filestatus() {
+  grep -oE "(${CP}|${SHC}['\"][[:space:]]*)sops([[:space:]]+[^;&|)\`'\"]*)?" <<<"$cmd" \
+    | grep -qvE 'sops[[:space:]]+(filestatus([[:space:]]|$)|--version)'
+}
+
 # ── Never, for any of these agents ────────────────────────────────────────────
-c 'git[[:space:]]+push\b'                    && deny "git push happens only at gate 2, in the main session"
-c 'git[[:space:]]+(reset[[:space:]]+--hard|clean[[:space:]]+-[a-z]*f|branch[[:space:]]+-D)' \
+c "${GIT}push\\b"                             && deny "git push happens only at gate 2, in the main session"
+c "${GIT}(reset[[:space:]]+--hard|clean[[:space:]]+-[a-z]*f|branch[[:space:]]+-D)" \
                                               && deny "destructive git operations are not allowed"
-c 'git[[:space:]]+worktree[[:space:]]+remove' && ! m 'worktree[[:space:]]+remove[[:space:]]+(--force[[:space:]]+)?[^[:space:]]*/_scratch-' \
+c "${GIT}worktree[[:space:]]+remove" && ! m 'worktree[[:space:]]+remove[[:space:]]+((--force|-f)[[:space:]]+)?[^[:space:]]*/_scratch-' \
                                               && deny "only _scratch- worktrees may be removed"
-c 'gh[[:space:]]+(pr[[:space:]]+(create|merge|ready|close|comment|edit|review)|issue[[:space:]]+(comment|edit|close|create|delete|transfer|lock)|release|repo[[:space:]]+(delete|edit|rename))\b' \
+c "${GH}(pr${R}[[:space:]]+(create|merge|ready|close|comment|edit|review)|issue${R}[[:space:]]+(comment|edit|close|create|delete|transfer|lock)|release|repo${R}[[:space:]]+(delete|edit|rename))\\b" \
                                               && deny "GitHub writes happen only in the main session after approval"
-c 'gh[[:space:]]+api\b' && m '(-X|--method)[[:space:]=]*(POST|PATCH|PUT|DELETE)|(^|[[:space:]])(-f|-F|--field|--raw-field|--input)[[:space:]]' \
+c "${GH}api\\b" && m '(-X|--method)[[:space:]=]*(POST|PATCH|PUT|DELETE)|(^|[[:space:]])(-f|-F|--field|--raw-field|--input)[[:space:]]' \
                                               && deny "GitHub API writes are not allowed"
 m '(curl|wget)\b[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z)?sh\b' \
                                               && deny "piping downloads into a shell is not allowed"
 c '(aws|az|gcloud|eksctl|gsutil|bq|terraform|tofu)\b' \
                                               && deny "cloud CLIs are human-only"
-c 'sops\b.*(-d\b|--decrypt|exec-env|exec-file|-i\b|--in-place|edit\b)' \
-                                              && deny "decrypting or rewriting SOPS files is not allowed"
-m 'age\.agekey|(^|[[:space:]/"'"'"'=])\.env([[:space:]"'"'"';|&)]|$)' \
-                                              && deny "reading or writing .env or age.agekey is not allowed (local-lifecycle checks .env itself)"
-m '(^|[[:space:];&|(`])kubectl\b.*[[:space:]](delete|apply|patch|edit|replace|create|scale|annotate|label|drain|cordon|uncordon|taint|rollout|exec|cp|port-forward)\b' \
-                                              && deny "only read-only kubectl (get, describe, logs, --raw reads) is allowed"
+sops_other_than_filestatus                    && deny "only 'sops filestatus' is allowed; decrypting or rewriting SOPS files is human-only"
+c 'mise[[:space:]][^;&|]*\bsops-'             && deny "the sops-* mise tasks are human-only"
+m '\.agekey\b|sops/age/keys\.txt|(^|[[:space:]/"'"'"'=])\.env([[:space:]"'"'"';|&)]|$)' \
+                                              && deny "reading or writing .env or age keys is not allowed (local-lifecycle checks .env itself)"
+kubectl_mutates                               && deny "only read-only kubectl is allowed: get, describe, logs, explain, top, wait, events, version, api-resources, cluster-info, config, auth can-i, rollout status|history"
 c '(flux|clusterctl|helm|kind|talosctl|zarf)\b.*[[:space:]](delete|uninstall|suspend|resume|reconcile|install|upgrade|create|move|apply|deploy|remove|reset|init)\b' \
                                               && deny "mutating cluster tools are not allowed"
 c '(docker|podman)[[:space:]]+(rm|rmi|kill|stop|start|restart|pause|unpause|prune|system|volume|network|machine|compose|run|cp|commit|tag|push|load|import)\b' \

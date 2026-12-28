@@ -45,7 +45,7 @@ jobs:
         working-directory: bootstrap-rs
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.2
+        uses: jdx/mise-action@v5.7.1
         with:
           version: 2026.12.13
         env:

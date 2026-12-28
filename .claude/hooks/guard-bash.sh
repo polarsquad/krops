@@ -63,7 +63,7 @@ case "$tool" in
   Read|Grep)
     path="$(field '.tool_input.file_path // .tool_input.path // empty')" || exit $?
     glob="$(field '.tool_input.glob // empty')" || exit $?
-    if grep -qE "$SECRET_PATH" <<<"$path" || grep -qE '(^|[/{,])(\.env|[^/]*\.agekey|keys\.txt)([},]|$)' <<<"$glob"; then
+    if grep -qE "$SECRET_PATH" <<<"$path" || grep -qE '(^|[/{,])(\.env[*?]*|[^/]*\.agekey|keys\.txt)([},]|$)' <<<"$glob"; then
       deny "reading .env or age keys is not allowed (local-lifecycle checks .env itself)"
     fi
     exit 0 ;;
@@ -106,14 +106,15 @@ case "$tool" in
 esac
 
 cmd="$(field '.tool_input.command // empty')" || exit $?
+cmd="${cmd//\\$'\n'/ }" # join backslash-continued lines
 m() { grep -qE -- "$1" <<<"$cmd"; }
 
 # A command position: start of the line or after ; & | ( ` $( and optional
 # prefixes like sudo, nohup, timeout N, env -u X, env X=Y, mise x ... --,
-# shell keywords (if, then, do, ...), then an optional directory path
+# xargs, shell keywords (if, then, do, ...), then an optional directory path
 # (/opt/homebrew/bin/aws). Matching only here keeps searches such as
 # `rg -n aws bootstrap.toml` from being blocked.
-CP='(^|[;&|(`]|\$\()[[:space:]]*((sudo|nohup|time|exec|command|nice|if|then|else|elif|do|while|until|!|\{)[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|timeout[[:space:]]+[^[:space:]]+[[:space:]]+|env([[:space:]]+-u[[:space:]]+[^[:space:]]+|[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*[[:space:]]+|mise[[:space:]]+(x|exec)([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+--[[:space:]]+)*([^[:space:];&|()`]*/)?'
+CP='(^|[;&|(`]|\$\()[[:space:]]*((sudo|nohup|time|exec|command|nice|if|then|else|elif|do|while|until|!|\{)[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|timeout[[:space:]]+[^[:space:]]+[[:space:]]+|env([[:space:]]+-u[[:space:]]+[^[:space:]]+|[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*[[:space:]]+|mise[[:space:]]+(x|exec)([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+--[[:space:]]+|xargs([[:space:]]+-[^[:space:]]+([[:space:]]+[0-9{][^[:space:]]*)?)*[[:space:]]+)*([^[:space:];&|()`]*/)?'
 # Commands hidden in `sh -c '...'` / `bash -c "..."` start after the quote.
 SHC='\b(ba|z)?sh[[:space:]]+-[a-z]*c[[:space:]]+.*'
 
@@ -121,7 +122,8 @@ c() { m "${CP}$1" || m "${SHC}['\"][[:space:]]*$1"; }
 
 # git and gh accept global flags before the subcommand: git -C <dir> push,
 # gh -R <repo> pr create, gh pr -R <repo> comment.
-GIT='git([[:space:]]+(-[Cc][[:space:]]+[^[:space:]]+|-[^[:space:]]+))*[[:space:]]+'
+V="(\"[^\"]*\"|'[^']*'|[^[:space:]]+)" # a flag value, quoted or not
+GIT="git([[:space:]]+((-[Cc]|--git-dir|--work-tree|--namespace|--config-env)[[:space:]]+${V}|-[^[:space:]]+))*[[:space:]]+"
 R='([[:space:]]+(-R|--repo)([[:space:]]+|=)[^[:space:]]+)*'
 GH="gh${R}[[:space:]]+"
 
@@ -168,7 +170,7 @@ c "${GIT}worktree[[:space:]]+remove" && ! m 'worktree[[:space:]]+remove[[:space:
                                               && deny "only _scratch- worktrees may be removed"
 c "${GH}(pr${R}[[:space:]]+(create|merge|ready|close|comment|edit|review)|issue${R}[[:space:]]+(comment|edit|close|create|delete|transfer|lock)|release|repo${R}[[:space:]]+(delete|edit|rename))\\b" \
                                               && deny "GitHub writes happen only in the main session after approval"
-c "${GH}api\\b" && m '(-X|--method)[[:space:]=]*(POST|PATCH|PUT|DELETE)|(^|[[:space:]])(-f|-F|--field|--raw-field|--input)[[:space:]]' \
+c "${GH}api\\b" && m '(-X|--method)[[:space:]=]*(POST|PATCH|PUT|DELETE)|(^|[[:space:]])((-f|-F)[[:space:]]|(--field|--raw-field|--input)[[:space:]=])' \
                                               && deny "GitHub API writes are not allowed"
 m '(curl|wget)\b[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z)?sh\b' \
                                               && deny "piping downloads into a shell is not allowed"

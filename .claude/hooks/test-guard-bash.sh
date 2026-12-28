@@ -10,6 +10,8 @@ run() {
     json=$(jq -n --arg a "$agent" --arg c "$arg" '{agent_type:$a,tool_name:"Bash",tool_input:{command:$c}}')
   elif [ "$tool" = Grep ]; then
     json=$(jq -n --arg a "$agent" --arg p "$arg" '{agent_type:$a,tool_name:"Grep",tool_input:{pattern:"KEY",path:$p}}')
+  elif [ "$tool" = GrepGlob ]; then
+    json=$(jq -n --arg a "$agent" --arg g "$arg" '{agent_type:$a,tool_name:"Grep",tool_input:{pattern:"KEY",glob:$g}}')
   else
     json=$(jq -n --arg a "$agent" --arg t "$tool" --arg p "$arg" '{agent_type:$a,tool_name:$t,tool_input:{file_path:$p}}')
   fi
@@ -107,6 +109,10 @@ run deny  issue-planner      Bash  "gh -R polarsquad/krops pr create"
 run deny  issue-planner      Bash  "gh pr -R polarsquad/krops comment 1 -b x"
 run deny  issue-planner      Bash  "gh --repo=polarsquad/krops issue comment 1 -b x"
 run deny  issue-planner      Bash  "gh -R polarsquad/krops api -X POST repos/polarsquad/krops/issues/1/comments"
+run deny  issue-implementer  Bash  "git -C \"/Users/some one/x\" push origin x"
+run deny  issue-implementer  Bash  "git --git-dir $WT/.git push origin x"
+run deny  issue-implementer  Bash  $'git \\\n  push origin x'
+run deny  issue-planner      Bash  "gh api repos/polarsquad/krops/issues/1/comments --field=body=x"
 run allow issue-planner      Bash  "gh -R polarsquad/krops pr view 945 --comments"
 run allow issue-implementer  Bash  "git -C $WT log --oneline origin/main..HEAD"
 # sops: only filestatus; sops-* mise tasks blocked
@@ -121,6 +127,11 @@ run deny  issue-planner      Read  "/Users/someone/repos/krops/.env"
 run deny  issue-planner      Read  "/Users/someone/repos/krops/age.agekey"
 run deny  issue-planner      Read  "/Users/someone/.config/sops/age/keys.txt"
 run deny  issue-planner      Grep  "/Users/someone/repos/krops/.env"
+run deny  issue-planner      GrepGlob "**/.env"
+run deny  issue-planner      GrepGlob ".env*"
+run deny  issue-planner      GrepGlob "*.agekey"
+run allow issue-planner      GrepGlob "*.md"
+run allow issue-planner      GrepGlob ".env.example"
 run allow issue-planner      Read  "/Users/someone/repos/krops/.env.example"
 run allow issue-planner      Grep  "/Users/someone/repos/krops/bootstrap-rs"
 run allow ""                 Read  "/Users/someone/repos/krops/.env"
@@ -139,6 +150,9 @@ run deny  lifecycle-verifier Bash  "kubectl --context kind-mgmt set image deploy
 run deny  lifecycle-verifier Bash  "kubectl rollout restart deploy/x"
 run deny  lifecycle-verifier Bash  "kubectl get pods && kubectl -n flux-system delete pod x"
 run deny  lifecycle-verifier Bash  "podman exec local-management-x kubectl --kubeconfig /etc/kubernetes/admin.conf annotate cluster x a=b"
+run deny  lifecycle-verifier Bash  "echo x | xargs kubectl delete pod"
+run deny  lifecycle-verifier Bash  "echo x | xargs -n 1 -I {} kubectl delete pod {}"
+run allow lifecycle-verifier Bash  "echo x | xargs -n 1 kubectl get pod"
 run allow lifecycle-verifier Bash  "kubectl rollout status deploy/x -n flux-system"
 run allow lifecycle-verifier Bash  "kubectl get pods -A | grep create"
 run allow lifecycle-verifier Bash  "kubectl -n capi-system logs deploy/capi-controller-manager --tail=50"

@@ -195,12 +195,13 @@ Keep dependency versions in their consuming files and add Renovate coverage
 for every new pin. `renovate-config-validator` checks syntax only; prove real
 extraction and replacement behavior before pushing.
 
-Use Node 24.11 or newer and the Renovate version pinned in
-`.github/workflows/validate.yml` (currently `44.181.1`):
+Use the Renovate version pinned in `.github/workflows/validate.yml`, which the
+command below reads from that file, and the latest Node 24:
 
 ```sh
+RENOVATE_VERSION=$(sed -n 's/.*npm install --global renovate@//p' .github/workflows/validate.yml)
 GITHUB_COM_TOKEN=$(gh auth token) RENOVATE_TOKEN=$(gh auth token) \
-  LOG_LEVEL=debug mise x node@24 -- npx --yes -p renovate@44.181.1 \
+  LOG_LEVEL=debug mise x node@24 -- npx --yes -p "renovate@${RENOVATE_VERSION}" \
   renovate --platform=local --dry-run=full > /tmp/krops-renovate.log 2>&1
 ```
 

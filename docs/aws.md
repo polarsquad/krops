@@ -1,7 +1,7 @@
 # AWS environment
 
 The `aws` environment is the reference: a disposable kind bootstrap cluster
-runs Flux, CAPA v2.13.1 provisions self-managed EKS clusters, the pivot moves
+runs Flux, CAPA provisions self-managed EKS clusters, the pivot moves
 the management objects into the `eu-north-1-management` cluster, and the
 management cluster runs the ACK operators (S3, RDS, IAM) reconciling the
 per-workload-cluster AWS resources from

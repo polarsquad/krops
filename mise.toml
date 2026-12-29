@@ -267,6 +267,11 @@ if ! uv run python tests/test-worker-run-tags.py; then
   echo "    FAILED: worker lifecycle tags" >&2
   fail=1
 fi
+echo "==> local-talos machine config (#997)"
+if ! uv run python tests/test-local-talos-machine-config.py; then
+  echo "    FAILED: local-talos machine config" >&2
+  fail=1
+fi
 echo "==> kind Corefile pin (virtualized-e2e CoreDNS patch vs mise kind)"
 if ! python3 tests/test-kind-corefile-pin.py; then
   echo "    FAILED: kind Corefile pin" >&2

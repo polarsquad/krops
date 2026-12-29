@@ -893,7 +893,7 @@ cover the PXE install and first Talos boot. Scope fence: management-only.
 There is no workload cluster and no CNI addon; Talos ships flannel. Verify
 after the pivot with the persisted `.kube/krops-mgmt.yaml` and
 `kubectl get nodes`: one Ready node on the committed endpoint, schedulable
-for the full management plane (`allowSchedulingOnControlPlanes`).
+for the full management plane (no control plane taint).
 
 **OCI Registry (local-host environment only):**
 

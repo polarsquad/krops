@@ -254,6 +254,13 @@ jobs:
           uv sync --locked
           uv run python tests/test-gcp-postgres.py
 
+      - name: local-talos machine config validates (#997)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          uv sync --locked
+          uv run python tests/test-local-talos-machine-config.py
+
       - name: kind Corefile pin vs mise.toml (#355)
         run: python3 tests/test-kind-corefile-pin.py
 

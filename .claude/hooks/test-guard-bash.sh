@@ -264,7 +264,7 @@ run allow $I Bash $'# don\'t push\ngit status'
 for c in "kubectl config delete-context x" "kubectl config use-context x" "helm rollback x" "flux push artifact x" "talosctl reboot" \
   "docker --context default rm -f x" "podman --log-level=error rm -f x" "docker builder prune" "docker compose up" \
   "timeout -k 5 60 aws s3 ls" "sudo -E podman rm x" "env -i git push" "\$ENGINE rm -f x" "kind get kubeconfig --name mgmt" \
-  "kubectl config set-cluster x --server=y --kubeconfig $WT/.kube/config"; do
+  "kubectl config set-cluster x --server=y --kubeconfig /r/krops/.claude/issue-runs/1/copy.yaml"; do
   run deny $V Bash "$c"
 done
 run deny  $I Bash "docker buildx build ."

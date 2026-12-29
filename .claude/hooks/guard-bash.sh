@@ -256,7 +256,7 @@ check_gh() {
 KUBE_FLAGS='--kubeconfig|--context|--cluster|--user|--namespace|-n|--server|-s|--token|--as|--as-group|--as-uid|--request-timeout|--cache-dir|--certificate-authority|--client-certificate|--client-key|--tls-server-name|--profile|--profile-output|-v|--v|--vmodule|-o|--output|-l|--selector|-L|--label-columns|--field-selector|--sort-by|--template|--chunk-size|--subresource'
 check_kubectl() {
   positionals "$KUBE_FLAGS" "$@"
-  local x low prev='' msg="only read-only kubectl is allowed: get, describe, logs, explain, top, wait, events, version, api-resources, cluster-info, config view, auth can-i, rollout status|history"
+  local x low msg="only read-only kubectl is allowed: get, describe, logs, explain, top, wait, events, version, api-resources, cluster-info, config view, auth can-i, rollout status|history"
   case "$p1" in
     get|describe)
       for x in ${pos[@]+"${pos[@]:1}"}; do
@@ -271,14 +271,6 @@ check_kubectl() {
       case "$p2" in
         view) for x in "$@"; do case "$x" in --raw|--raw=[tT1]*) deny "kubectl config view --raw prints credentials" ;; esac; done ;;
         ''|get-contexts|current-context|get-clusters|get-users) ;;
-        # A copy under the run directory may be pointed at another address.
-        set-cluster)
-          for x in "$@"; do
-            case "$x" in --kubeconfig=*) x="${x#*=}" ;; *) [ "$prev" = --kubeconfig ] || { prev="$x"; continue; } ;; esac
-            case "$x" in */../*) ;; */.claude/issue-runs/*) return 0 ;; esac
-            prev=''
-          done
-          deny "kubectl config set-cluster may change only a kubeconfig copy under .claude/issue-runs/" ;;
         *) deny "$msg" ;;
       esac ;;
     auth) in_list "$p2" can-i whoami || deny "$msg" ;;

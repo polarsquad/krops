@@ -64,7 +64,7 @@
     <circle cx="290" cy="274" r="2.2"/>
   </g>
   <text x="308" y="260" font-family="DejaVu Sans" font-size="17" font-weight="bold" fill="#FFFFFF">CAPI / CAPZ</text>
-  <text x="308" y="283" font-family="DejaVu Sans" font-size="14" fill="#D4E2DA">bundled ASO 2.19.0</text>
+  <text x="308" y="283" font-family="DejaVu Sans" font-size="14" fill="#D4E2DA">bundled ASO 2.20.0</text>
 
   <!-- infra lifecycle sub-panel -->
   <rect x="88" y="336" width="392" height="136" rx="10" fill="#5CE0B4" fill-opacity="0.12" stroke="#5CE0B4" stroke-opacity="0.5" stroke-width="1.2"/>

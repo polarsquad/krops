@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 15
     services:
       registry:
-        image: registry:3.1.4@sha256:478f5cb50b0be69cec368703677c25cfc92f69b47dc35ad0d79f797f461f00d2
+        image: registry:3.1.5@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
         ports:
           - 5001:5000
         options: >-
@@ -36,9 +36,9 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.7.1
         with:
-          version: 2026.12.12
+          version: 2026.12.19
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -99,9 +99,9 @@ jobs:
           sudo sysctl -w fs.inotify.max_user_instances=512
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.7.1
         with:
-          version: 2026.12.12
+          version: 2026.12.19
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -465,8 +465,10 @@ jobs:
               return 1
             fi
             # DNS failure signatures only: a bare "dns" substring matches
-            # coredns pod names in ordinary lifecycle events.
-            dns_events=$("$@" get events -A 2>/dev/null | grep -iE '\bdns\b|no such host|server misbehaving|temporary failure in name resolution|failed to resolve')
+            # coredns pod names in ordinary lifecycle events. Flux ends its
+            # artifact events with the artifact's git remote and branch name;
+            # a "dns" there is not a DNS failure, so drop that text first.
+            dns_events=$("$@" get events -A 2>/dev/null | sed "s/, origin source '.*//" | grep -iE '\bdns\b|no such host|server misbehaving|temporary failure in name resolution|failed to resolve')
             if [ -n "$dns_events" ]; then
               echo "::error::$label: events referencing DNS during the isolated deploy:"
               echo "$dns_events"
@@ -580,9 +582,9 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.7.1
         with:
-          version: 2026.12.12
+          version: 2026.12.19
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -607,7 +609,7 @@ jobs:
           # + one zarf verify extraction (a full unpack of the package;
           # measured 1.7-2.5 GiB for the 1.6 GiB package). verify-package.sh
           # redirects that extraction via zarf --tmpdir to a sibling of the
-          # SBOM dir and removes it on every exit path (zarf 0.88.0 also
+          # SBOM dir and removes it on every exit path (zarf also
           # leaks it on a failed verify, so the cleanup is load-bearing).
           # The fixtures hardlink the pristine package, which only works on
           # the same filesystem, so all test scratch lives under the
@@ -659,9 +661,9 @@ jobs:
           sudo sysctl -w fs.inotify.max_user_instances=512
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.7.1
         with:
-          version: 2026.12.12
+          version: 2026.12.19
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

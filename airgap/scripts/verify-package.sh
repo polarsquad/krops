@@ -21,11 +21,12 @@ airgap_verify_package() {
   # the checksum and SBOM checks; the extraction is a full unpack of the
   # package (1.7-2.5 GiB for the current 1.6 GiB package, measured on the
   # air-gapped nightly). It is part of the caller's disk budget, not a free
-  # side effect, so point zarf's temp dir (global --tmpdir flag, zarf 0.88.0)
+  # side effect, so point zarf's temp dir (global --tmpdir flag)
   # at a sibling of sbom_dir and remove it on every exit path. The default
   # /tmp/zarf-* was outside the update-rollback budget (ENOSPC, #612), and
-  # zarf 0.88.0 also leaves the extraction dir behind when verification
-  # fails, so the cleanup below is what reclaims the space on rejection.
+  # zarf also leaves the extraction dir behind when verification fails
+  # (LoadFromTar, checked in the v1.2.0 source), so the cleanup below is
+  # what reclaims the space on rejection.
   ZARF_TMP=$(mktemp -d "$(dirname "$sbom_dir")/zarf-verify.XXXXXX") || return 1
   VERIFY_ARGS+=(--tmpdir "$ZARF_TMP")
 

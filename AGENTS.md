@@ -134,9 +134,10 @@ scripts/toolbox-run.sh teardown <env>
 
 - Environment names are `[environments.*]` sections in `bootstrap.toml`.
   `KROPS_PROFILE` overrides the positional argument; the checked-in default is
-  `aws`. Bootstrap pivots by default. The CLI has `teardown` and `orphans`
-  subcommands, but no `pivot` subcommand; the wrapper's `pivot` verb reruns the
-  normal resume path.
+  `aws` for bootstrap and `orphans`. Teardown has no default and refuses to run
+  without an environment (#879). Bootstrap pivots by default. The CLI has
+  `teardown` and `orphans` subcommands, but no `pivot` subcommand; the
+  wrapper's `pivot` verb reruns the normal resume path.
 - Build `krops-toolbox:dev` and set `TOOLBOX_IMAGE` only for unreleased toolbox
   changes. Helper tasks run in that same image with `--entrypoint mise` and
   `MISE_AUTO_INSTALL=0`; use the exact invocations in `docs/operations.md`.

@@ -25,6 +25,8 @@ jobs:
 
       - name: Verify airgap ownership invariant
         run: python3 airgap/tests/test-airgap-ownership.py
+      - name: Verify the dependency graph record (#606)
+        run: python3 airgap/tests/test-airgap-dependency-graph.py
       - name: Verify digest token boundary (reject overlong)
         run: python3 airgap/tests/test-digest-regex.py
       - name: Verify failure-notification job wiring (#321)
@@ -37,7 +39,7 @@ jobs:
         run: python3 airgap/tests/test-airgap-kubeadm-images.py
       - name: Verify branch-dispatch signature identity wiring (#328)
         run: python3 airgap/tests/test-airgap-verify-identity.py
-      - name: Verify SBOM decode runs with syft update check disabled
+      - name: Verify the offline verification contract (#810)
         run: python3 airgap/tests/test-airgap-verify-offline.py
       - name: Verify the shared clusterctl-resolution script
         run: python3 airgap/tests/test-resolve-clusterctl.py
@@ -72,9 +74,9 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.7.1
         with:
-          version: 2026.12.12
+          version: 2026.12.19
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -123,16 +125,16 @@ jobs:
       # The sops-keygen and local-host kubeconfig tests (#423) run mise tasks,
       # so mise and the pinned tools (age, kubectl) must be available here.
       - name: Install mise
-        uses: jdx/mise-action@v5.6.1
+        uses: jdx/mise-action@v5.7.1
         with:
-          version: 2026.12.12
+          version: 2026.12.19
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.13.15"
+          version: "0.14.0"
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
@@ -140,7 +142,7 @@ jobs:
           node-version: 24.24.0
 
       - name: Install Renovate
-        run: npm install --global renovate@44.257.9
+        run: npm install --global renovate@45.52.0
 
       - name: Verify only actions join the GitHub Actions group
         run: python3 tests/test-renovate-actions-grouping.py
@@ -254,6 +256,13 @@ jobs:
           uv sync --locked
           uv run python tests/test-gcp-postgres.py
 
+      - name: local-talos machine config validates (#997)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          uv sync --locked
+          uv run python tests/test-local-talos-machine-config.py
+
       - name: kind Corefile pin vs mise.toml (#355)
         run: python3 tests/test-kind-corefile-pin.py
 
@@ -288,7 +297,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
-          version: "0.13.15"
+          version: "0.14.0"
 
       - name: ruff check (unused imports, subprocess.run check=)
         run: |

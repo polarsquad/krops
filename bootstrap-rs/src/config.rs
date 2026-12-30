@@ -284,13 +284,20 @@ impl BootstrapConfig {
             .with_context(|| self.unsupported_message(name))
     }
 
+    /// The valid environment names in file order, each single-quoted and
+    /// joined with " or " (for example `'local-host' or 'aws'`); used by
+    /// the error messages that list the valid environments.
+    pub fn expected_environments(&self) -> String {
+        let names: Vec<String> = self.environments.keys().map(|n| format!("'{n}'")).collect();
+        names.join(" or ")
+    }
+
     /// The error message for an unknown environment name; the script's
     /// wording, listing valid names in file order.
     fn unsupported_message(&self, name: &str) -> String {
-        let names: Vec<String> = self.environments.keys().map(|n| format!("'{n}'")).collect();
         format!(
             "unsupported profile '{name}' (expected {})",
-            names.join(" or ")
+            self.expected_environments()
         )
     }
 }
@@ -417,6 +424,13 @@ manifest = "mgmt/aws/infrastructure/aws-identity/identity.yaml"
             err.to_string(),
             "unsupported profile 'talos-local' (expected 'local-host' or 'aws')"
         );
+    }
+
+    #[test]
+    fn expected_environments_lists_file_order() {
+        // The list teardown's no-environment refusal prints (#879).
+        let config = parse(MINIMAL).unwrap();
+        assert_eq!(config.expected_environments(), "'local-host' or 'aws'");
     }
 
     #[test]

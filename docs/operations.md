@@ -1385,7 +1385,7 @@ The task checks shell syntax for the retained lifecycle scripts, runs the
 `bootstrap.toml` manifest cross-check and the toolbox/doc tests, and builds
 every kustomize overlay under `mgmt/`, `workload/`, and `virtualized-e2e/`.
 It is repository development, so it stays a host task on purpose (it needs
-the pinned Python, `uv`, and `kubectl`). Contributors without a host
+the pinned Python, `uv`, `kubectl`, and `talosctl`). Contributors without a host
 toolchain can run the same task in the toolbox, redirecting the uv
 environment off the mount:
 

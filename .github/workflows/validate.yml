@@ -25,6 +25,8 @@ jobs:
 
       - name: Verify airgap ownership invariant
         run: python3 airgap/tests/test-airgap-ownership.py
+      - name: Verify the dependency graph record (#606)
+        run: python3 airgap/tests/test-airgap-dependency-graph.py
       - name: Verify digest token boundary (reject overlong)
         run: python3 airgap/tests/test-digest-regex.py
       - name: Verify failure-notification job wiring (#321)
@@ -37,7 +39,7 @@ jobs:
         run: python3 airgap/tests/test-airgap-kubeadm-images.py
       - name: Verify branch-dispatch signature identity wiring (#328)
         run: python3 airgap/tests/test-airgap-verify-identity.py
-      - name: Verify SBOM decode runs with syft update check disabled
+      - name: Verify the offline verification contract (#810)
         run: python3 airgap/tests/test-airgap-verify-offline.py
       - name: Verify the shared clusterctl-resolution script
         run: python3 airgap/tests/test-resolve-clusterctl.py

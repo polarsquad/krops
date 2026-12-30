@@ -51,6 +51,8 @@ jobs:
         run: python3 airgap/tests/test-airgap-pin-image-digests.py
       - name: Verify host-daemon images are saved and referenced by tag
         run: python3 airgap/tests/test-airgap-host-image-tags.py
+      - name: Verify offline staging removes the old registry's anonymous volume (#876)
+        run: python3 airgap/tests/test-airgap-registry-recreate-volumes.py
       - name: Install tcpdump and shellcheck for the air-gapped workflow test
         run: |
           if ! command -v tcpdump >/dev/null || ! command -v shellcheck >/dev/null; then
@@ -215,6 +217,11 @@ jobs:
           python3 tests/test-toolbox-run-env-precedence.py --require-mise
           python3 tests/test-oci-push-worktree.py
           python3 tests/test-toolbox-run-azure-session.py
+
+      - name: Agentic workflow guard hook syntax and cases (#906)
+        run: |
+          for script in .claude/hooks/*.sh; do bash -n "$script"; done
+          bash .claude/hooks/test-guard-bash.sh
 
       - name: Toolbox image trusts the checkout mount (#485)
         run: python3 tests/test-toolbox-git-safe-directory.py

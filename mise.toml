@@ -2,12 +2,12 @@ min_version = "2026.12.19"
 
 [tools]
 go = "1.27.5"
-kubectl = "1.37.4"
+kubectl = "1.38.0"
 python = "3.15.3"
 kind = "0.33.0"
 helm = "4.3.3"
 clusterctl = "1.14.4"
-flux2 = "2.10.1"
+flux2 = "2.10.2"
 sops = "3.13.3"
 age = "1.4.0"
 # JSON processor; the agentic workflow's guard hook reads tool calls with it (#949).
@@ -32,7 +32,7 @@ env_file = ".env"
 description = "Check scripts and air-gap image pins, cross-check bootstrap config, and build every kustomize overlay"
 run = '''
 fail=0
-for script in bootstrap.sh bootstrap-common.sh pivot.sh teardown.sh scripts/toolbox-run.sh airgap/scripts/*.sh; do
+for script in bootstrap.sh bootstrap-common.sh pivot.sh teardown.sh scripts/toolbox-run.sh airgap/scripts/*.sh .claude/hooks/*.sh; do
   echo "==> bash -n $script"
   if ! bash -n "$script"; then
     echo "    FAILED: $script" >&2
@@ -199,6 +199,11 @@ if ! python3 airgap/tests/test-airgap-host-image-tags.py; then
   echo "    FAILED: host-daemon image tags" >&2
   fail=1
 fi
+echo "==> offline staging removes the old registry's anonymous volume"
+if ! python3 airgap/tests/test-airgap-registry-recreate-volumes.py; then
+  echo "    FAILED: registry recreation volumes" >&2
+  fail=1
+fi
 echo "==> air-gapped workflow triggers, guards, and timeouts"
 if ! python3 airgap/tests/test-airgap-workflow-config.py; then
   echo "    FAILED: workflow config" >&2
@@ -321,6 +326,11 @@ fi
 echo "==> toolbox-release workflow dispatch retry (#545)"
 if ! uv run python tests/test-toolbox-release-workflow.py; then
   echo "    FAILED: toolbox-release workflow dispatch retry" >&2
+  fail=1
+fi
+echo "==> agentic workflow guard hook cases (#906)"
+if ! bash .claude/hooks/test-guard-bash.sh; then
+  echo "    FAILED: agentic workflow guard hook" >&2
   fail=1
 fi
 echo "==> workflow concurrency: main runs never cancelled (#877)"

@@ -84,7 +84,7 @@ Common examples:
 krops-bootstrap                         # aws bootstrap, then pivot
 krops-bootstrap local-host              # local-host bootstrap, then pivot
 krops-bootstrap --recreate local-host   # rebuild the bootstrap kind cluster
-krops-bootstrap teardown                # aws teardown
+krops-bootstrap teardown aws            # aws teardown
 krops-bootstrap teardown local-host     # local-host teardown
 ```
 
@@ -93,8 +93,10 @@ krops-bootstrap teardown local-host     # local-host teardown
   [`bootstrap.toml`](../bootstrap.toml); the checked-in environments are
   those sections.
 - A non-empty `KROPS_PROFILE` overrides the positional profile. If
-  neither is set, `bootstrap.default-environment` from `bootstrap.toml` is
-  used.
+  neither is set, bootstrap (and `orphans`) use
+  `bootstrap.default-environment` from `bootstrap.toml`. Teardown has no
+  default and refuses to run without an environment (see
+  [Teardown controls and behavior](#teardown-controls-and-behavior)).
 - `--recreate` applies to bootstrap only. Teardown is a subcommand and keeps
   its script-compatible controls in environment variables.
 - There is no pivot subcommand. Pivot is the default exit from bootstrap, and
@@ -320,6 +322,35 @@ Recovery details and the warning against deleting moved CAPI objects are in
 krops-bootstrap teardown [PROFILE]
 ```
 
+Teardown's first output line names the resolved environment and where it
+came from, before any preflight check or mutation:
+
+```text
+>>> Teardown environment: <name> (from <source>)
+```
+
+The source is one of:
+
+- `KROPS_PROFILE`, with `; overrides the positional argument '<name>'`
+  appended when a non-empty `KROPS_PROFILE` (for example from `.env`) wins
+  over a different positional argument;
+- `the positional argument`.
+
+Teardown has no default environment. With no positional argument and an
+unset or empty `KROPS_PROFILE` (an empty argument counts as none), it exits
+non-zero before this line, any preflight check or any mutation:
+
+```text
+Error: teardown requires an explicit environment; none was given as the argument or in KROPS_PROFILE (expected 'local-host' or 'aws' or 'local-talos' or 'azure' or 'gcp')
+```
+
+An unknown name fails the same way, with
+`unsupported profile '<name>' (expected ...)` and no environment line.
+
+The `teardown.sh` reference script prints the same line. It also refuses
+with the same message, listing only the environments it supports
+(`'local-host' or 'aws'`).
+
 | Variable | Default | Effect |
 |---|---|---|
 | `AWS_ONLY` | `0` | Literal `1` skips Kubernetes steps and runs only the AWS orphan sweep; invalid with `local-host` and `local-talos` |
@@ -349,6 +380,22 @@ for a host that is already gone) but exits non-zero so automation does not
 read the skipped Kubernetes side as success; `AWS_ONLY=1` is the explicit
 exit-0 recovery. It then preserves the shell implementation's reverse-order
 and best-effort cleanup semantics.
+
+Every environment uses the same kind context and management kubeconfig names
+as `aws`, so discovery alone cannot tell the worlds apart. On the `aws` path
+(not `AWS_ONLY=1`), teardown therefore lists the CAPI Clusters on the
+discovered host before any mutation and refuses unless every Cluster's
+`spec.infrastructureRef.kind` is `AWSManagedCluster` or `AWSCluster`. That
+covers CAPD (local-host), Tinkerbell (local-talos), CAPZ (azure) and CAPG
+(gcp) Clusters, hosts that mix AWS and other Clusters, and Clusters that do
+not have an infrastructure kind yet. On refusal it exits non-zero, names the
+clusters that are not AWS with their kinds, says nothing was changed and
+points to the teardown of the environment that created them
+(`teardown local-host` for `DevCluster` or `DockerCluster`). A host without the CAPI
+CRD or without Clusters passes. A failed listing refuses the same way, because
+an unknown state is not evidence of an `aws` world. There is no override, and
+`FORCE_KIND_DELETE` does not bypass the refusal. `teardown.sh aws` runs the
+same check against the current kubectl context.
 
 Teardown binds every kubectl call to that discovered target (an explicit
 kind context or the management kubeconfig; never the operator's current

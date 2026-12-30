@@ -570,9 +570,10 @@ by the registry; this section is the canonical copy of its entries).
   packets to that address, leaving 0. [Run
   46118380143](https://github.com/lmilbaum/krops/actions/runs/46118380143), on
   `throwaway/807-forced-dns-pr`, also took it; its DNS assertions passed (932
-  packets excluded, 0 remaining), and its cluster-clean scan then failed (see
-  the cluster-clean scan entry below). A control from `main` at `bbd5909` with a
-  throwaway step setting the same daemon `dns` ([run
+  packets excluded, 0 remaining), and its cluster-clean scan then failed on
+  the `dns` word in the branch name, fixed in
+  [#813](https://github.com/polarsquad/krops/issues/813). A control from
+  `main` at `bbd5909` with a throwaway step setting the same daemon `dns` ([run
   46118382520](https://github.com/lmilbaum/krops/actions/runs/46118382520))
   failed at the DNS baseline probe with 6 packets captured, matching the failure
   message and packet count of the 2026-11-25 and 2026-11-27 runs. Those runs'
@@ -581,29 +582,6 @@ by the registry; this section is the canonical copy of its entries).
   on the same image took the host-namespace path, so the Docker DNS setting
   varies between runners of one image, for an unknown reason. The entry stays
   open until a scheduled run passes.
-- **Status**: open
-
-### The cluster-clean scan matches a `dns` branch name
-
-- **What**: the isolated-deploy cluster-clean scan fails the job when a cluster
-  event matches `\bdns\b`. Flux writes the git ref into the `NewArtifact`
-  event of an `OCIRepository`, so a manual run from a branch that has `dns` as
-  a separate word in its name fails isolated-deploy after its DNS assertions
-  have passed. Observed in
-  [run 46118380143](https://github.com/lmilbaum/krops/actions/runs/46118380143)
-  (2026-11-28, fork, branch `throwaway/807-forced-dns-pr`): the mgmt cluster
-  scan reported the `NewArtifact` event for `ocirepository/flux-system`, and
-  the workload-cluster scan and the public-egress check did not run.
-- **Where it bites**: air-gapped local-host, CI (manual runs from a branch with
-  `dns` as a separate word in its name; scheduled runs on `main` are
-  unaffected).
-- **Why**: krops scan design. `assert_cluster_clean` in
-  `.github/workflows/air-gapped.yml` matches `\bdns\b` anywhere in the
-  `kubectl get events -A` output, which includes the git ref that Flux reports
-  in `NewArtifact` events. The pattern exists so that coredns pod names do not
-  match, but it does not exclude the ref.
-- **Workaround / status**: do not use `dns` as a separate word in the branch
-  name of a manual run.
 - **Status**: open
 
 ### Podman on macOS needs a rootful podman machine

@@ -19,12 +19,38 @@
 # krops infrastructure is touched.
 #
 # Usage:
-#   ./teardown.sh              # Full teardown (k8s + AWS)
+#   ./teardown.sh aws          # Full teardown (k8s + AWS)
 #   KROPS_PROFILE=local-host ./teardown.sh  # Delete CAPD workload + management cluster
-#   AWS_ONLY=1 ./teardown.sh   # AWS orphan cleanup only (skip k8s steps)
+#   AWS_ONLY=1 ./teardown.sh aws   # AWS orphan cleanup only (skip k8s steps)
+# An environment (argument or KROPS_PROFILE) is required; there is no default (#879).
 set -euo pipefail
 
-PROFILE="${KROPS_PROFILE:-${1:-aws}}"
+# A non-empty KROPS_PROFILE wins over the positional argument, recording
+# which input won so the first output line names it. Teardown has no default
+# environment (issue #879): with neither set (an empty argument counts as
+# none) it refuses. The name is validated here, before the first output
+# line, so an unknown name prints only the error.
+if [ -n "${KROPS_PROFILE:-}" ]; then
+  PROFILE="$KROPS_PROFILE"
+  PROFILE_SOURCE="KROPS_PROFILE"
+  if [ -n "${1:-}" ] && [ "$1" != "$PROFILE" ]; then
+    PROFILE_SOURCE="$PROFILE_SOURCE; overrides the positional argument '$1'"
+  fi
+elif [ -n "${1:-}" ]; then
+  PROFILE="$1"
+  PROFILE_SOURCE="the positional argument"
+else
+  echo "ERROR: teardown requires an explicit environment; none was given as the argument or in KROPS_PROFILE (expected 'local-host' or 'aws')" >&2
+  exit 1
+fi
+
+case "$PROFILE" in
+  local-host|aws) ;;
+  *)
+    echo "ERROR: unsupported profile '$PROFILE' (expected 'local-host' or 'aws')" >&2
+    exit 1
+    ;;
+esac
 
 # ── aws CLI wrapper (issue #504) ─────────────────────────────────────────────
 # In the toolbox image `aws` resolves through a mise shim, and the aws-cli
@@ -41,13 +67,7 @@ aws() {
 }
 
 preflight_checks() {
-  case "$PROFILE" in
-    local-host|aws) ;;
-    *)
-      echo "ERROR: unsupported profile '$PROFILE' (expected 'local-host' or 'aws')" >&2
-      exit 1
-      ;;
-  esac
+  echo ">>> Teardown environment: $PROFILE (from $PROFILE_SOURCE)"
 
   if [ "$PROFILE" = local-host ]; then
     if [ "${AWS_ONLY:-0}" = "1" ]; then
@@ -705,10 +725,73 @@ _cleanup_cfn_stack() {
     2>/dev/null || warn "  Failed to delete CFN stack $_cfn_stack in $_cfn_region"
 }
 
+# ── aws world check (issues #879, #941) ───────────────────────────────────────
+# Every environment uses the same kind cluster and context names as aws, so
+# the aws path must refuse before any mutation unless every CAPI Cluster on
+# the current context has AWS infrastructure (an allow-list:
+# infrastructureRef.kind AWSManagedCluster or AWSCluster). CAPD (local-host),
+# Tinkerbell (local-talos), CAPZ (azure), CAPG (gcp) and mixed hosts refuse,
+# and so does a Cluster with an empty kind (not yet reconciled) and a failed
+# query (fail closed). No CAPI CRD or no Clusters passes. There is no
+# override: the EXIT trap is disarmed first, so FORCE_KIND_DELETE=1 cannot
+# delete kind on the way out.
+_refuse_non_aws_world() {
+  _awscheck_fail_msg="cannot list CAPI clusters to check that the controller host is an aws world; nothing was changed (re-run once 'kubectl get clusters -A' works, or use AWS_ONLY=1 for the AWS orphan sweep only)"
+  info "Checking that the controller host is an aws world (every CAPI Cluster has AWS infrastructure)..."
+
+  if ! _awscheck_resources=$(kubectl api-resources --api-group=cluster.x-k8s.io -o name 2>/dev/null); then
+    _refuse_non_aws_exit "$_awscheck_fail_msg"
+  fi
+  _awscheck_has_clusters=0
+  while IFS= read -r _awscheck_res; do
+    if [ "$_awscheck_res" = "clusters.cluster.x-k8s.io" ]; then
+      _awscheck_has_clusters=1
+    fi
+  done <<< "$_awscheck_resources"
+  if [ "$_awscheck_has_clusters" != "1" ]; then
+    return 0
+  fi
+
+  if ! _awscheck_listing=$(kubectl get clusters.cluster.x-k8s.io -A --request-timeout=30s \
+      -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.infrastructureRef.kind}{"\n"}{end}' 2>/dev/null); then
+    _refuse_non_aws_exit "$_awscheck_fail_msg"
+  fi
+
+  _awscheck_found=""
+  while read -r _awscheck_ref _awscheck_kind; do
+    # The here-string of an empty listing yields one empty line: skip it.
+    [ -n "$_awscheck_ref" ] || continue
+    case "$_awscheck_kind" in
+      AWSManagedCluster|AWSCluster)
+        ;;
+      "")
+        _awscheck_found="${_awscheck_found:+$_awscheck_found, }$_awscheck_ref (no infrastructure kind)"
+        ;;
+      *)
+        _awscheck_found="${_awscheck_found:+$_awscheck_found, }$_awscheck_ref ($_awscheck_kind)"
+        ;;
+    esac
+  done <<< "$_awscheck_listing"
+  if [ -n "$_awscheck_found" ]; then
+    _refuse_non_aws_exit "refusing the aws teardown: the controller host (the current kubectl context) runs CAPI clusters without AWS infrastructure, so this is not an aws world: $_awscheck_found; nothing was changed. Run the teardown for the environment that created them instead ('teardown local-host' for DevCluster or DockerCluster; a KROPS_PROFILE in .env overrides the positional argument)"
+  fi
+}
+
+_refuse_non_aws_exit() {
+  # Disarm the kind guard: nothing was changed, so the trap must neither
+  # delete kind (FORCE_KIND_DELETE=1) nor print its "not confirmed deleted"
+  # text.
+  trap - EXIT
+  echo "ERROR: $1" >&2
+  exit 1
+}
+
 # ── Prerequisites: management cluster check ───────────────────────────────────
 if [ "${AWS_ONLY:-0}" != "1" ]; then
   # Verify the management cluster is reachable before proceeding.
-  if ! kubectl cluster-info --request-timeout=10s >/dev/null 2>&1; then
+  if kubectl cluster-info --request-timeout=10s >/dev/null 2>&1; then
+    _refuse_non_aws_world
+  else
     warn "Cannot reach the management cluster. It may already be gone."
     warn "Running AWS orphan cleanup only. To skip this warning, set AWS_ONLY=1."
     echo ""
@@ -755,7 +838,7 @@ if [ "${AWS_ONLY:-0}" != "1" ]; then
       # destroy the management cluster — otherwise the CAPA controller is gone and
       # AWS resources are orphaned.
       info "Waiting up to ${CLUSTER_DELETE_TIMEOUT}s for all CAPI clusters to be deleted..."
-      info "(This typically takes 15–25 minutes while CAPA tears down AWS resources)"
+      info "(The infrastructure provider deletes each cluster's resources; on AWS this typically takes 15–25 minutes)"
       ELAPSED=0
       INTERVAL=30
       while true; do

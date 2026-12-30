@@ -6,8 +6,10 @@ teardown after a local-host bootstrap (for example `KROPS_PROFILE=aws` in
 `.env` overriding `teardown local-host`) used to suspend Flux on the local
 cluster and delete the CAPD clusters. The aws path now lists the CAPI
 Clusters with their `spec.infrastructureRef.kind` before any mutation and
-exits 1 when any of them is CAPD (`DevCluster`, or the deprecated
-`DockerCluster`). A failed query refuses too (fail closed). The refusal
+exits 1 unless every one of them is AWS (the #941 allow-list); a CAPD
+Cluster (`DevCluster`, or the deprecated `DockerCluster`) is one case of
+that rule, and `test-teardown-sh-refuses-non-aws-world.py` covers the
+others. A failed query refuses too (fail closed). The refusal
 disarms the EXIT trap, so `FORCE_KIND_DELETE=1` cannot delete kind on the
 way out. The Rust CLI (`krops-bootstrap teardown`) does the same and is
 covered by its in-file unit tests.
@@ -65,18 +67,19 @@ exit {code}
 """
 
 FAIL = (
-    "ERROR: cannot list CAPI clusters to check that the controller host is not a "
-    "local-host (CAPD) world; nothing was changed (re-run once 'kubectl get "
-    "clusters -A' works, or use AWS_ONLY=1 for the AWS orphan sweep only)"
+    "ERROR: cannot list CAPI clusters to check that the controller host is an aws "
+    "world; nothing was changed (re-run once 'kubectl get clusters -A' works, or "
+    "use AWS_ONLY=1 for the AWS orphan sweep only)"
 )
 
 
 def refusal(found: str) -> str:
     return (
         "ERROR: refusing the aws teardown: the controller host (the current kubectl "
-        f"context) runs CAPD clusters, so this is a local-host world: {found}; nothing "
-        "was changed. Run 'teardown local-host' instead (a KROPS_PROFILE in .env "
-        "overrides the positional argument)"
+        "context) runs CAPI clusters without AWS infrastructure, so this is not an "
+        f"aws world: {found}; nothing was changed. Run the teardown for the "
+        "environment that created them instead ('teardown local-host' for DevCluster "
+        "or DockerCluster; a KROPS_PROFILE in .env overrides the positional argument)"
     )
 
 
@@ -131,7 +134,15 @@ def mutations(kubectl_log: str) -> list[str]:
     return [line for line in kubectl_log.splitlines() if line.split()[:1] in (["patch"], ["delete"])]
 
 
-def run_case(bash: str, home: str, stub_dir: Path, log_dir: Path, path: str, extra_env: dict):
+def run_case(
+    bash: str,
+    home: str,
+    stub_dir: Path,
+    log_dir: Path,
+    path: str,
+    extra_env: dict,
+    args: tuple = ("aws",),
+):
     for log in log_dir.glob("*.log"):
         log.unlink()
     env = {
@@ -142,7 +153,7 @@ def run_case(bash: str, home: str, stub_dir: Path, log_dir: Path, path: str, ext
         **extra_env,
     }
     return subprocess.run(
-        [bash, str(SCRIPT), "aws"],
+        [bash, str(SCRIPT), *args],
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,

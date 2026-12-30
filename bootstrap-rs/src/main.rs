@@ -1584,34 +1584,45 @@ async fn bootstrap_local_registry(
     .await?;
 
     println!(">>> Publishing initial OCI artifact from the local Git checkout...");
-    // Forward the resolved values: the mise oci-push task reads them from
-    // its own environment, so they must not stop at this boundary.
-    // REGISTRY_HOST reroutes the task's own registry probe and push from
-    // the published localhost port to the kind-network name (toolbox runs).
-    let (registry_host, oci_port) = cfg.registry_endpoint();
-    let status = Command::new("mise")
+    publish_oci_artifact(cfg).await?;
+    println!(
+        ">>> Initial OCI artifact is available at oci://{registry_host}:{probe_port}/{repo}:{tag}",
+        repo = cfg.oci_repository,
+        tag = cfg.oci_tag
+    );
+    Ok(())
+}
+
+/// Publish the checkout as the local-host OCI artifact through the
+/// repository's `oci-push` mise task. Shared by the initial bootstrap and
+/// the pivot, so the forwarded settings cannot drift apart (issue #258).
+async fn publish_oci_artifact(cfg: &Config) -> Result<()> {
+    publish_oci_artifact_with(cfg, "mise").await
+}
+
+async fn publish_oci_artifact_with(cfg: &Config, mise: &str) -> Result<()> {
+    // The task reads these values from its own environment. REGISTRY_HOST
+    // and REGISTRY_PORT are where THIS process reaches the registry: the
+    // kind-network name in the toolbox, the published port on the host.
+    let (registry_host, registry_port) = cfg.registry_endpoint();
+    let status = Command::new(mise)
         .args(["-E", &cfg.profile, "run", "oci-push"])
         // Repository mise task: run against the config's repository root,
         // not the caller's working directory (issue #260).
         .current_dir(cfg.root())
-        .env("REGISTRY_PORT", oci_port.to_string())
+        .env("REGISTRY_PORT", registry_port.to_string())
         .env("REGISTRY_HOST", &registry_host)
         .env("OCI_REPOSITORY", &cfg.oci_repository)
         .env("OCI_TAG", &cfg.oci_tag)
         .status()
         .await
-        .with_context(|| "failed to spawn 'mise'")?;
+        .context("failed to spawn 'mise'")?;
     if !status.success() {
         bail!(
             "'mise -E {} run oci-push' failed with {status}",
             cfg.profile
         );
     }
-    println!(
-        ">>> Initial OCI artifact is available at oci://localhost:{port}/{repo}:{tag}",
-        repo = cfg.oci_repository,
-        tag = cfg.oci_tag
-    );
     Ok(())
 }
 
@@ -3045,28 +3056,7 @@ async fn pivot_seed_target(
     // contain the management manifests.
     if cfg.is_local() {
         println!(">>> Publishing the current checkout as the OCI artifact...");
-        // Same endpoint forwarding as the initial publish: the mise
-        // oci-push task probes REGISTRY_HOST:REGISTRY_PORT, which is the
-        // kind-network name inside the toolbox and localhost on the host.
-        let (registry_host, oci_port) = cfg.registry_endpoint();
-        let status = Command::new("mise")
-            .args(["-E", &cfg.profile, "run", "oci-push"])
-            // Repository mise task: run against the config's repository
-            // root, not the caller's working directory (issue #260).
-            .current_dir(cfg.root())
-            .env("REGISTRY_PORT", oci_port.to_string())
-            .env("REGISTRY_HOST", &registry_host)
-            .env("OCI_REPOSITORY", &cfg.oci_repository)
-            .env("OCI_TAG", &cfg.oci_tag)
-            .status()
-            .await
-            .context("failed to spawn 'mise'")?;
-        if !status.success() {
-            bail!(
-                "'mise -E {} run oci-push' failed with {status}",
-                cfg.profile
-            );
-        }
+        publish_oci_artifact(cfg).await?;
     }
 
     // seed_flux against the target: the same operator + secrets + instance
@@ -3698,6 +3688,143 @@ else:
         run_in(bin, &["marker"], repo.path()).await.unwrap();
     }
 
+    /// This file without its test module, so source checks do not match
+    /// the text of the tests themselves.
+    fn production_source() -> &'static str {
+        include_str!("main.rs")
+            .split_once("#[cfg(test)]\nmod tests {")
+            .expect("test module")
+            .0
+    }
+
+    /// The source from a private async function to the next one.
+    fn function_body<'a>(src: &'a str, name: &str) -> &'a str {
+        let head = format!("\nasync fn {name}(");
+        let body = &src[src.find(&head).expect(name) + 1..];
+        &body[..body.find("\nasync fn ").unwrap_or(body.len())]
+    }
+
+    #[cfg(unix)]
+    fn publish_config(toolbox: bool) -> Config {
+        let cli = Cli::try_parse_from(["krops-bootstrap", "local-host"]).unwrap();
+        config_from(&cli, |name| match name {
+            "REGISTRY_PORT" => Some("5500".into()),
+            "KROPS_REGISTRY_NAME" => Some("krops-registry-a".into()),
+            "OCI_REPOSITORY" => Some("my-config".into()),
+            "OCI_TAG" => Some("v1".into()),
+            "KROPS_TOOLBOX" if toolbox => Some("1".into()),
+            _ => None,
+        })
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn publish_oci_artifact_forwards_the_resolved_endpoint() {
+        use std::os::unix::fs::PermissionsExt;
+        for (toolbox, host, port) in [
+            (false, "localhost", "5500"),
+            (true, "krops-registry-a", "5000"),
+        ] {
+            let cfg = publish_config(toolbox);
+            let dir = tempfile::tempdir().unwrap();
+            let log = dir.path().join("publish.log");
+            let mise = dir.path().join("mise");
+            std::fs::write(
+                &mise,
+                format!(
+                    "#!/bin/sh\n[ -n \"${{STUB_PROBE:-}}\" ] && exit 0\nprintf '%s\\n' \"$*\" \"$(pwd -P)\" \"$REGISTRY_HOST\" \"$REGISTRY_PORT\" \"$OCI_REPOSITORY\" \"$OCI_TAG\" >> '{log}'\n",
+                    log = log.display()
+                ),
+            )
+            .unwrap();
+            std::fs::set_permissions(&mise, std::fs::Permissions::from_mode(0o755)).unwrap();
+            crate::test_support::wait_until_executable(&mise);
+
+            publish_oci_artifact_with(&cfg, mise.to_str().unwrap())
+                .await
+                .unwrap();
+
+            let root = std::fs::canonicalize(cfg.root()).unwrap();
+            let logged = std::fs::read_to_string(&log).unwrap();
+            assert_eq!(
+                logged.lines().collect::<Vec<_>>(),
+                [
+                    "-E local-host run oci-push",
+                    root.to_str().unwrap(),
+                    host,
+                    port,
+                    "my-config",
+                    "v1",
+                ],
+                "toolbox: {toolbox}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn publish_oci_artifact_propagates_failures() {
+        use std::os::unix::fs::PermissionsExt;
+        let cfg = publish_config(false);
+        let dir = tempfile::tempdir().unwrap();
+        let mise = dir.path().join("mise");
+        std::fs::write(
+            &mise,
+            "#!/bin/sh\n[ -n \"${STUB_PROBE:-}\" ] && exit 0\nexit 3\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&mise, std::fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_support::wait_until_executable(&mise);
+
+        let error = publish_oci_artifact_with(&cfg, mise.to_str().unwrap())
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("'mise -E local-host run oci-push' failed with"),
+            "{error}"
+        );
+        assert!(error.contains("exit status: 3"), "{error}");
+
+        let missing = dir.path().join("missing");
+        let error = publish_oci_artifact_with(&cfg, missing.to_str().unwrap())
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("failed to spawn 'mise'"), "{error}");
+    }
+
+    #[test]
+    fn both_lifecycle_phases_publish_through_the_shared_helper() {
+        // Issue #258: one implementation owns the oci-push invocation, and
+        // both phases call it at the same point of the sequence as before.
+        let src = production_source();
+        let call = "publish_oci_artifact(cfg).await?";
+        assert_eq!(src.matches("\"run\", \"oci-push\"").count(), 1);
+        assert_eq!(src.matches(call).count(), 2);
+        assert!(
+            !src.contains("oci://localhost"),
+            "the success message must name the endpoint the process used"
+        );
+
+        let initial = function_body(src, "bootstrap_local_registry");
+        assert!(
+            initial.find("\"local-registry-config\"").unwrap() < initial.find(call).unwrap(),
+            "the initial publish must follow the registry ConfigMap"
+        );
+
+        let pivot = function_body(src, "pivot_seed_target");
+        let publish = pivot.find(call).unwrap();
+        assert!(
+            pivot.find("if cfg.is_local()").unwrap() < publish,
+            "the pivot publish must stay local-host only"
+        );
+        assert!(
+            publish < pivot.find("install_flux_operator(").unwrap(),
+            "the pivot publish must precede the Flux install"
+        );
+    }
+
     #[test]
     fn repo_paths_and_mise_tasks_resolve_against_the_config_root() {
         // Pin the issue #260 wiring in the source: every repository mise
@@ -3708,18 +3835,16 @@ else:
         // breaks the build.
         let src = include_str!("main.rs");
 
-        let direct_mise: Vec<usize> = src
-            .match_indices("Command::new(\"mise\")")
-            .map(|(i, _)| i)
-            .collect();
-        assert_eq!(direct_mise.len(), 2, "expected the two direct mise spawns");
-        for start in direct_mise {
-            let window = &src[start..start + 600];
-            assert!(
-                window.contains(".current_dir(cfg.root())"),
-                "a direct mise spawn must run against the config's repository root"
-            );
-        }
+        let production = production_source();
+        assert!(
+            !production.contains("Command::new(\"mise\")"),
+            "mise spawns must go through the root-scoped helpers"
+        );
+        assert!(
+            function_body(production, "publish_oci_artifact_with")
+                .contains(".current_dir(cfg.root())"),
+            "the OCI publish must run against the config's repository root"
+        );
 
         let capture_sites: Vec<usize> = src
             .match_indices("run\", \"aws-credentials\"")

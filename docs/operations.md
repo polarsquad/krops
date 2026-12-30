@@ -893,7 +893,7 @@ cover the PXE install and first Talos boot. Scope fence: management-only.
 There is no workload cluster and no CNI addon; Talos ships flannel. Verify
 after the pivot with the persisted `.kube/krops-mgmt.yaml` and
 `kubectl get nodes`: one Ready node on the committed endpoint, schedulable
-for the full management plane (`allowSchedulingOnControlPlanes`).
+for the full management plane (no control plane taint).
 
 **OCI Registry (local-host environment only):**
 
@@ -1287,8 +1287,9 @@ teardown`, or `mise run teardown` without `-E <env>`, exits non-zero before
 any check or mutation and lists the valid environments. A
 `KROPS_PROFILE` from `.env` overrides the positional argument, and the line
 reports the override. If that override turns a `teardown local-host` into an
-`aws` teardown, the `aws` path refuses before any change when the controller
-host runs CAPD clusters, and points to `teardown local-host`; see
+`aws` teardown, the `aws` path refuses before any change unless every CAPI
+Cluster on the controller host has AWS infrastructure (for example after a
+local-host, local-talos, Azure or GCP bootstrap); see
 [Teardown controls and behavior](bootstrap-cli.md#teardown-controls-and-behavior).
 
 Azure teardown is manual; the CLI prints the steps.
@@ -1385,7 +1386,7 @@ The task checks shell syntax for the retained lifecycle scripts, runs the
 `bootstrap.toml` manifest cross-check and the toolbox/doc tests, and builds
 every kustomize overlay under `mgmt/`, `workload/`, and `virtualized-e2e/`.
 It is repository development, so it stays a host task on purpose (it needs
-the pinned Python, `uv`, and `kubectl`). Contributors without a host
+the pinned Python, `uv`, `kubectl`, and `talosctl`). Contributors without a host
 toolchain can run the same task in the toolbox, redirecting the uv
 environment off the mount:
 

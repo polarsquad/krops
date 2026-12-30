@@ -1,3 +1,3 @@
 # See docs/airgap.md finding 8.
 image:
-  tag: v0.63.1@sha256:460cc140dba2958261b05466acca40dfbee3addd1a6c33b885c1cd4e4e5d0489
+  tag: v0.66.0@sha256:58e1648cb8a2896e1059433c88985b8fca063ba4265f773ebd8067168a965999

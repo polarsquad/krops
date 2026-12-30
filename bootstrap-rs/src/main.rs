@@ -4101,7 +4101,7 @@ else:
         assert_eq!(cfg.repo.bootstrap.registry_name, "krops-registry");
         assert_eq!(cfg.repo.bootstrap.flux_namespace, "flux-system");
         assert_eq!(cfg.repo.bootstrap.mgmt_namespace, "default");
-        assert_eq!(cfg.repo.charts["flux-operator"], "0.63.1");
+        assert_eq!(cfg.repo.charts["flux-operator"], "0.66.0");
     }
 
     #[test]

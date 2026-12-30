@@ -98,6 +98,14 @@ and `gh pr diff <M>`. That is enough for a PR by a bot.
   These need a maintainer decision first (CONTRIBUTING.md).
   Also set it when the change needs edits under `.claude/`: the guard hook
   denies them to the implementer, so a human has to make that change.
+- A lifecycle scenario may use only `local-lifecycle bootstrap local-host`
+  (refused while a local-host world exists, so only after a teardown),
+  `local-lifecycle teardown <local-host|--no-profile>` (never `--no-profile`
+  in eval mode: before #904 it defaults to `aws`), read-only `kubectl`,
+  `kind get clusters`, `kind get nodes`, `docker`/`podman ps` and `inspect`,
+  and repository scripts that do not mutate. The hook blocks the rest, such as
+  stopping or starting a container or changing a cluster: put a scenario that
+  needs it under "Human-only".
 - Cite code as `path:line`. Name the functions you will change.
 
 ## Output
@@ -146,10 +154,12 @@ acceptance criterion to the test or check that proves it.>
 - Lifecycle scenarios: <beyond the plain local-host bootstrap and teardown,
   each scenario that proves the change on a live local-host world: the exact
   command, when to run it (after bootstrap, before the final teardown), and
-  the expected exit code, output and cluster state. Scenarios must use
-  local-host only; "None" if the plain run is enough.>
-- Human-only: <anything needing a cloud account or hardware; say what to
-  observe. "None" if none.>
+  the expected exit code, output and cluster state. An agent runs these, so
+  each may use only the commands listed under "Rules"; "None" if the plain run
+  is enough.>
+- Human-only: <anything needing a cloud account or hardware, and every
+  lifecycle scenario that needs another command than those; give the commands
+  and what to observe. "None" if none.>
 
 ## Decisions needed
 <Questions the human must answer before implementation. "None" if none.>

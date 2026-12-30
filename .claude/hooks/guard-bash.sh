@@ -298,22 +298,27 @@ check_cluster_tool() {
 
 check_container() {
   positionals '--context|-c|-H|--host|--config|-l|--log-level|--connection|--url|--identity|--root|--runroot|--tlscacert|--tlscert|--tlskey' "$@"
-  local verb="$p1"
+  local verb="$p1" x
   case "$p1" in
     container|image|volume|network|pod|system|machine|manifest|context|buildx|builder|compose) verb="$p2" ;;
   esac
   case "$p1 $verb" in
     compose\ *) ;;
     *\ build|*\ bake)
-      [ "$agent" = lifecycle-verifier ] && [ "$verb" = build ] && return 0
-      deny "only lifecycle-verifier builds the toolbox image" ;;
+      [ "$agent" = lifecycle-verifier ] && [ "$verb" = build ] || deny "only lifecycle-verifier builds the toolbox image"
+      for x in "$@"; do
+        case "$x" in
+          --push|--push=*|-o*|-q*o*|--output|--output=*|--cache-to|--cache-to=*) deny "a build may not push or export the image ($x); without these options it stays in the local engine" ;;
+        esac
+      done
+      return 0 ;;
     *\ |*\ ps|*\ ls|*\ list|*\ images|*\ inspect|*\ info|*\ version|*\ logs|*\ port|*\ top|*\ stats|*\ diff|*\ history|*\ events|*\ search|*\ df|*\ exists|*\ wait|*\ show|*\ pull|*\ help) return 0 ;;
     exec\ exec|container\ exec) return 0 ;;   # the command inside is checked on its own
   esac
   deny "container mutations are not allowed; teardown removes what bootstrap created"
 }
 
-check_mise() {   # global flags are already gone; mise x -- <cmd> is checked as <cmd>
+check_mise() {   # global flags are already gone; mise x -- <cmd> is also checked as <cmd>
   local sub="${1-}" x task msg="only these mise tasks are allowed: validate, markdown-lint, markdown-lint-fix, docs-build, docs-test, docs-assemble"
   [ $# -gt 0 ] && shift
   [ "$sub" = tasks ] || [ "$sub" = task ] && {
@@ -321,7 +326,16 @@ check_mise() {   # global flags are already gone; mise x -- <cmd> is checked as 
     sub=run; shift
   }
   case "$sub" in
-    ''|-*|x|exec|ls|list|current|which|where|bin-paths|version|doctor|dr|settings|config|cfg|outdated|latest|ls-remote|registry|search|install|i|trust|reshim|fmt|help) return 0 ;;
+    ''|-*|ls|list|current|which|where|bin-paths|version|doctor|dr|settings|config|cfg|outdated|latest|ls-remote|registry|search|install|i|trust|reshim|fmt|help) return 0 ;;
+    x)
+      # mise puts the values in .env in the program's environment (#978), so
+      # only programs that do not print it, and the repository's Python tests.
+      case "${1-} ${2-}" in
+        cargo\ *|kubectl\ *|helm\ *|kind\ *) return 0 ;;
+        *..*) ;;
+        "python3 tests/"*.py|"python3 airgap/tests/"*.py) return 0 ;;
+      esac
+      deny "mise x loads the values in .env, so it may run only cargo, kubectl, helm, kind and 'python3 [airgap/]tests/<name>.py', as 'mise x -- <program>'" ;;
     env|e|en|shell|sh|activate) deny "mise $sub prints or loads the values in .env" ;;
     run|r) ;;
     *) set -- "$sub" "$@" ;;   # mise <task>
@@ -370,11 +384,14 @@ check() {
       in_list "$p1" publish yank owner login logout && deny "publishing crates is not allowed" ;;
     toolbox-run.sh|bootstrap.sh|pivot.sh|teardown.sh|aws-e2e-virtualized.sh|stage-and-create-cluster.sh|krops-bootstrap)
       [ "$agent" = lifecycle-verifier ] || deny "only lifecycle-verifier runs lifecycle commands"
-      deny "run lifecycle commands only as '/Users/.../krops/.claude/bin/local-lifecycle <bootstrap|teardown> <local-host|--no-profile>'" ;;
+      deny "run lifecycle commands only as '/Users/.../krops/.claude/bin/local-lifecycle bootstrap local-host' or '... teardown <local-host|--no-profile>'" ;;
     local-lifecycle)
       [ "$agent" = lifecycle-verifier ] || deny "only lifecycle-verifier runs lifecycle commands"
-      { [ $# -eq 2 ] && in_list "$1" bootstrap teardown && in_list "$2" local-host --no-profile; } \
-        || deny "allowed forms: local-lifecycle <bootstrap|teardown> <local-host|--no-profile>" ;;
+      # --no-profile is teardown-only: bootstrap without a profile defaults to aws
+      case "$*" in
+        "bootstrap local-host"|"teardown local-host"|"teardown --no-profile") ;;
+        *) deny "allowed forms: local-lifecycle bootstrap local-host, local-lifecycle teardown <local-host|--no-profile>" ;;
+      esac ;;
   esac
   return 0
 }

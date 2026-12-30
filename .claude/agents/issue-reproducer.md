@@ -98,9 +98,13 @@ and `gh pr diff <M>`. That is enough for a PR by a bot.
    bug can show on `local-host` and `LIFECYCLE=yes`, write lifecycle
    scenarios that would show it, for the lifecycle-verifier to run (format
    below), and set `status: needs-lifecycle`. Each scenario may only use
-   `local-lifecycle <bootstrap|teardown> <local-host|--no-profile>`,
-   read-only `kubectl`, `kind get`, `docker`/`podman ps` and `inspect`, and
-   repository scripts that do not mutate. If the bug needs a cloud or
+   `local-lifecycle bootstrap local-host` (refused while a local-host world
+   exists, so only after a teardown),
+   `local-lifecycle teardown <local-host|--no-profile>` (never `--no-profile`
+   in eval mode: before #904 it defaults to `aws`), read-only `kubectl`,
+   `kind get clusters`, `kind get nodes`, `docker`/`podman ps` and `inspect`,
+   and repository scripts that do not mutate; the hook blocks the rest, such as
+   stopping a container. If the bug needs more than that, a cloud or
    bare-metal environment, or `LIFECYCLE=no`, report `code-reading-only`.
 6. **Could not reproduce.** If your test passes on the base and the code
    reading does not show the problem either, report `not-reproduced`. Say what

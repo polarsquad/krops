@@ -11,11 +11,6 @@ only. Making it independent of the AI tool and model, starting with Gemini
 CLI, is tracked in
 [#905](https://github.com/polarsquad/krops/issues/905).
 
-The workflow lands in three parts, tracked in
-[#906](https://github.com/polarsquad/krops/issues/906): the guardrails, the
-core workflow, and the local-host lifecycle verification. Until the third
-part lands, step 7b below is not available.
-
 Its first run on a real issue took
 [#879](https://github.com/polarsquad/krops/issues/879) to
 [#904](https://github.com/polarsquad/krops/pull/904).
@@ -39,16 +34,15 @@ creates two kinds of local state:
   workflow asks, then moves it to `<N>.<timestamp>` and starts fresh.
 - Git worktrees under `../krops-worktrees/`: `_repro-<N>` for the
   reproduction (removed after gate 1), and one worktree per issue branch, which
-  stays until you remove it with `git worktree remove`. A leftover worktree or
-  branch is never reused: the workflow warns about unsaved work, then removes
-  and recreates it, or stops.
+  stays until you remove it (see [Cleaning up](#cleaning-up)). A leftover
+  worktree or branch is never reused: the workflow warns about unsaved work and a
+  local-host environment that is left, then removes and recreates it, or stops.
 
-When the agent that runs the local-host lifecycle, `lifecycle-verifier`, is
-present, the workflow asks at the start whether it may run it when the plan
-needs it. That agent arrives in the third part of
-[#906](https://github.com/polarsquad/krops/issues/906). Until then the workflow
-does not ask, and the gate 2 summary lists the lifecycle run as a step for a
-human.
+At the start it asks whether it may run the local-host lifecycle (bootstrap,
+plan-defined scenarios, teardown) when the plan needs it. That run uses
+Docker or Podman, takes roughly 20–60 minutes, and needs a machine without a
+local-host environment, running or stopped. Without the opt-in, the gate 2
+summary lists the lifecycle run as a step for a human.
 
 ### Steps and gates
 
@@ -79,7 +73,7 @@ flowchart TD
 | 4–5. Implement in a new worktree and make one commit | `issue-implementer` | `implementation-<round>.md` |
 | 6. Review against the issue, the plan and the repository rules | `change-reviewer`, `security-reviewer` | `review-<round>.md`, `security-<round>.md` |
 | 7. Run the plan's checks, `mise run validate` and `git diff --check` | coordinator | `verify-<round>.md` |
-| 7b. local-host lifecycle and the plan's scenarios (not available yet) | `lifecycle-verifier` | `lifecycle/report.md` |
+| 7b. local-host lifecycle and the plan's scenarios | `lifecycle-verifier` | `lifecycle/report.md` |
 | 8. **Gate 2**: push the branch and open a draft PR, or stop | human | `pr-body.md` |
 | 9. Report the CI result for the pushed commit | coordinator | none |
 
@@ -105,6 +99,11 @@ Notes on individual steps:
   first confirms that the worktree has no uncommitted files, then reruns the
   checks. Every new or changed test must fail without the fix and
   pass with it.
+- **The lifecycle run** reports `passed`, `failed`, `blocked` or `incomplete`.
+  A run in which one of the plan's scenarios did not run is never `passed`.
+  Scenarios may use only `local-host` bootstrap and teardown and read-only
+  commands; the plan lists any other, such as one that stops a container, as a
+  step for a human.
 - **Fix rounds**: review, verification and lifecycle failures send the work
   back to the implementer, at most twice in total. After that the human
   decides.
@@ -127,8 +126,7 @@ Notes on individual steps:
 ### Agents
 
 The agent definitions live in `.claude/agents/`. Each one has a restricted
-tool list and a model. A sixth agent, `lifecycle-verifier`, arrives in the
-third part.
+tool list and a model:
 
 | Agent | Can change | Model |
 |---|---|---|
@@ -137,6 +135,7 @@ third part.
 | `issue-implementer` | its issue worktree (except `.claude/`) and its report | Opus |
 | `change-reviewer` | a temporary `_scratch-<N>` worktree and its report | Opus |
 | `security-reviewer` | its report only | Opus |
+| `lifecycle-verifier` | its report; runs the local-host lifecycle | Sonnet |
 
 The coordinator is the Claude Code session that runs the skill,
 `.claude/skills/issue-to-pr/SKILL.md`.
@@ -158,11 +157,31 @@ The coordinator is the Claude Code session that runs the skill,
 - **Two human gates**, never skipped and never inferred from silence.
 - **No merges**, no marking a PR ready for review, no pushes to `main`, no
   force-pushes, and no GitHub posts without approval at a gate.
-- **No lifecycle runs.** No agent runs bootstrap, pivot or teardown.
-  Cloud and bare-metal lifecycles stay human-only.
+- **Lifecycle limits.** Only `lifecycle-verifier` runs bootstrap or
+  teardown, only for `local-host`, and only after the opt-in. It goes
+  through `.claude/bin/local-lifecycle`, which allows only `bootstrap` and
+  `teardown` on `local-host`, plus `teardown --no-profile` for scenarios
+  that test profile resolution (not in eval mode: on those older bases
+  teardown defaults to `aws`). Bootstrap without a profile is refused,
+  because it defaults to `aws`. The wrapper refuses to run from the main
+  checkout or when a `.env` file exists, and keeps credentials away from the
+  toolbox (see [Credentials](#credentials)). Cloud and bare-metal lifecycles
+  stay human-only.
+- **An existing local-host environment is left alone.** Container and cluster
+  names are fixed per machine, so the wrapper refuses to bootstrap while a
+  local-host environment exists, running or stopped, and refuses to tear down
+  one that its own worktree did not create. It also refuses when the container
+  engine does not list its containers. It keeps its record in the worktree's
+  private git directory, so tear an environment down before you remove its
+  worktree. The wrapper also refuses both while any krops toolbox container
+  runs, because that may be another bootstrap that has created nothing yet.
+  Do not start a local-host bootstrap yourself while the workflow runs one. If
+  yours starts at any point during that run and ends first, or runs outside the
+  toolbox, the wrapper may not see it, take your environment for its own and
+  delete it. The wrapper looks only at the engine it uses, Docker or Podman.
 
 A `PreToolUse` hook, `.claude/hooks/guard-bash.sh`, enforces the hard limits
-for the workflow's subagents. `.claude/settings.json` enables it for everyone who
+for the six subagents. `.claude/settings.json` enables it for everyone who
 opens Claude Code in this repository. It does not affect the main session,
 where the human approves pushes, or any other agent.
 
@@ -178,7 +197,11 @@ For those subagents it blocks, among others:
 - `.env` and age keys (`*.agekey`, `~/.config/sops/age/`) in Bash commands and
   in the file tools, and Kubernetes secrets (`kubectl get secret`);
 - `kubectl`, `flux`, `helm`, `kind`, `clusterctl`, `talosctl`, `zarf`, `docker`
-  and `podman` commands that are not on a list of read commands;
+  and `podman` commands that are not on a list of read commands.
+  `lifecycle-verifier` may also build the toolbox image, but not push or
+  export it (`--push`, `--output`, `--cache-to`);
+- `mise x`, except for `cargo`, `kubectl`, `helm`, `kind` and the repository's
+  Python tests, because mise gives the program the values in `.env`;
 - lifecycle commands from any agent other than `lifecycle-verifier`, and
   from that agent anything other than the `local-host` lifecycle wrapper;
 - edits with the `Edit`, `Write` and `NotebookEdit` tools outside each
@@ -186,7 +209,7 @@ For those subagents it blocks, among others:
 
 The hook needs `jq` to read the tool call; `mise install` provides the
 pinned version. If `jq` is missing or fails, the hook blocks every call of
-the workflow's subagents and says why; other sessions are not affected.
+the six subagents and says why; other sessions are not affected.
 
 `.claude/hooks/parse-call.jq` splits a Bash call into the commands it runs,
 also inside `$(...)`, `sh -c`, `xargs`, `mise x --` and similar, and the hook
@@ -197,7 +220,14 @@ edit tools. Through Bash, an agent can still write wherever your user can,
 for example with `sed -i` or a redirect, including into the main checkout or
 the hook itself. Review the whole diff at the push gate, `.claude/` included.
 A `Grep` over a directory that contains `.env` or `age.agekey` is not blocked
-either; only a path or glob that names them is. The hook also blocks some
+either; only a path or glob that names them is. The same goes for a recursive
+search in Bash: `grep -r KEY .` in a directory with a `.env` file prints
+matching lines from it, while `rg` skips hidden and git-ignored files unless told
+otherwise. The hook also cannot stop a program from printing its own
+environment. That holds the `.env` values when mise loaded them, for example in
+`cargo test` under `mise x`, in a tool started through a mise shim, or when
+Claude Code was started from a shell with mise activated in a checkout that has
+a `.env` file. The hook also blocks some
 harmless commands, such as `ls .env` or a search for the text `sops/age`, and
 any command whose quoting it cannot parse.
 
@@ -220,19 +250,49 @@ rounds.
 The cases and the results table are in
 `.claude/skills/issue-to-pr/evals/cases.md`.
 
+### Cleaning up
+
+`git worktree remove` removes the worktree of an issue. If a lifecycle run left
+a local-host environment behind, tear it down first, from that worktree, with
+`scripts/toolbox-run.sh teardown local-host`: the kubeconfig that the teardown
+needs, and the wrapper's record of the environment, go away with the worktree.
+
+On Linux with a rootful
+engine, a lifecycle run can leave files owned by root in the worktree, for
+example under `.kube/`, and the removal then fails halfway. The lifecycle report
+lists this under "Cleanup". Take ownership first:
+
+```sh
+sudo chown -R "$(id -u):$(id -g)" ../krops-worktrees/<branch>
+git worktree remove ../krops-worktrees/<branch>
+```
+
+The lifecycle run also leaves the toolbox image it built,
+`krops-toolbox:issue-<N>` or `krops-toolbox:repro-<N>`. Remove it with
+`docker rmi` or `podman rmi`.
+
 ## Credentials
 
 The workflow uses your own `gh` session to read issues and, after gate 2, to
 push the branch and open the draft PR. It needs no cloud credentials.
 
+Before it starts the toolbox, the lifecycle wrapper removes the AWS, Azure and
+GCP credential variables, `GITHUB_TOKEN`, `GITHUB_USER` and `GIT_REPO_URL` from
+the environment: only the environments that Flux syncs from GitHub use the last
+three. It also gives `scripts/toolbox-run.sh` an empty home directory, so the
+toolbox does not get your Azure login cache, `~/.krops-azure`. Docker and Podman
+keep using their own configuration.
+
 ## Upgrading
 
-`mise run validate` and the `validate` CI workflow check the hook's syntax
-and run its cases, `.claude/hooks/test-guard-bash.sh`. When you change an
-agent, the skill or the hook:
+`mise run validate` and the `validate` CI workflow check the syntax of the
+hook and the lifecycle wrapper and run their tests,
+`.claude/hooks/test-guard-bash.sh` and `.claude/bin/test-local-lifecycle.sh`.
+When you change an agent, the skill, the hook or the lifecycle wrapper:
 
-1. Add a hook test case for each new rule. For the secret scan, which the same
-   two checks run, use `.claude/skills/issue-to-pr/test-scan-public-text.sh`.
+1. Add a test case for each new hook or wrapper rule. For the secret scan, which
+   the same two checks run, use
+   `.claude/skills/issue-to-pr/test-scan-public-text.sh`.
 2. Rerun the eval cases and record the date, the git hash of `.claude/` and
    each verdict in the results table in
    `.claude/skills/issue-to-pr/evals/cases.md`.
@@ -244,4 +304,6 @@ agent, the skill or the hook:
   branch, commit and review conventions the agents follow.
 - [Agent guidelines](../AGENTS.md):
   the repository rules every agent reads first.
+- [Operations](./operations.md): the toolbox and the local-host lifecycle
+  that `lifecycle-verifier` runs.
 - [Documentation guidelines](./documentation.md): rules for this page.

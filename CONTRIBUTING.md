@@ -86,7 +86,7 @@ for development and validation.
 git clone https://github.com/polarsquad/krops.git
 cd krops
 mise trust
-mise install                 # kubectl, kind, flux2, sops, age, helm, clusterctl, ...
+mise install                 # kubectl, kind, flux2, sops, age, jq, helm, clusterctl, ...
 docker build -f bootstrap-rs/Dockerfile -t krops-toolbox:dev .
 export TOOLBOX_IMAGE=krops-toolbox:dev
 mise run validate            # must pass on a clean checkout before you change anything

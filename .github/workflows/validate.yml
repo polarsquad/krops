@@ -320,7 +320,9 @@ jobs:
           uv run python tests/test-flux-apps-resourceset.py
 
       - name: Shared scheduled-workflow reporter behaviour (#989)
-        run: python3 tests/test-report-status.py
+        run: |
+          uv sync --locked
+          uv run python tests/test-report-status.py
 
       - name: Every test file runs in a workflow (#995)
         run: python3 tests/test-workflow-test-coverage.py

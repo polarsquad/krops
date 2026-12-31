@@ -109,8 +109,10 @@ Notes on individual steps:
   back to the implementer, at most twice in total. After that the human
   decides.
 - **Gate 2** shows the full commit message, the command to read the whole
-  diff, any changed file under `.claude/`, and any text that tried to direct
-  the agents. Before you are asked, fix rounds are folded into one commit,
+  diff, any changed file under `.claude/`, any text that tried to direct
+  the agents, and the steps left for a human. Agents never mark a
+  [known issue](./known-issues.md) fixed or remove it; that is one of those
+  steps. Before you are asked, fix rounds are folded into one commit,
   because a push also publishes lines that a later commit removed, and the
   commit message is cleaned of secrets.
 - **Secret scan**: before the coordinator offers to post or push, it runs

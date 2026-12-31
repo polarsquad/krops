@@ -351,7 +351,8 @@ Then show the user:
 - the reproduction status and evidence, and the reproduction lifecycle report
   if it ran
 - the lifecycle report's step and scenario tables, if it ran
-- the remaining human-only verification steps, as a to-do for the user
+- the remaining human-only steps, as a to-do for the user: verification, and
+  `docs/known-issues.md` entries to mark fixed or remove after the merge
 - the draft PR title and body: Conventional Commits title from the plan; body
   with problem, how it was reproduced (or that it was not), change,
   verification (the verify table, the lifecycle step and

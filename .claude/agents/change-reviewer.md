@@ -48,6 +48,10 @@ needed and why.
 - Tests: do the new tests fail without the change? Do they test behaviour, not
   implementation details?
 - Docs: are the pages AGENTS.md requires updated, and do they match the code?
+  Check docs changes against `docs/documentation.md`, if it exists: page
+  ownership, links, new pages. A `docs/known-issues.md` entry that the diff
+  marks fixed or removes is a blocking finding; a human does that after the
+  merge.
 - Scope: anything unrelated in the diff, or anything the plan promised that
   is missing.
 - Conventions: commit title and body, branch name, `Closes` vs `Refs`.

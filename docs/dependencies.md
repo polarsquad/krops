@@ -281,9 +281,12 @@ local build documented in `scripts/toolbox-run.sh`'s header.
    airgap/tests/test-airgap-kubeadm-images.py --fix` and commit what it
    writes to `airgap/images.txt`. The test checks those pins against the new
    `kindest/node`'s kubeadm binary and the registry before merging.
-5. For a cluster-api group PR that bumps a provider version: mirror the new
-   `capd-manager` tag to `ghcr.io/polarsquad/krops-mirror-capd-manager`
-   before merging. The lockstep test
+5. For a cluster-api group PR that bumps a provider version, the
+   `capd-manager-mirror` workflow (#987) copies each stable upstream
+   `capd-manager` tag from the pinned Cluster API minor onwards to
+   `ghcr.io/polarsquad/krops-mirror-capd-manager` every Monday before
+   Renovate runs. Start it by hand with `workflow_dispatch` when a tag is
+   needed sooner. The lockstep test
    (`tests/test-renovate-cluster-api-grouping.py`) fails until the mirror
    carries the tag, because the manager pin's tag must equal the provider's
    `spec.version` (#842).

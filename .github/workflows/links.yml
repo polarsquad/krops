@@ -8,8 +8,8 @@ on:
       - lychee.toml
       - .github/workflows/links.yml
   push:
-    # renovate/**: Renovate branches must go green before automerge.
-    branches: [main, "renovate/**"]
+    # Renovate merges through a PR, so the pull_request runs cover its branches.
+    branches: [main]
     paths:
       - "**.md"
       - lychee.toml

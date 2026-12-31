@@ -107,21 +107,22 @@ def check_report_status_job(jobs: dict) -> list[str]:
             f"report-status must check always() and schedule, got if: {if_cond!r}"
         )
 
-    # Check permissions
+    # Check permissions: the shared reporter needs actions and checks read to
+    # tell a timeout from a superseded run (#989).
     perms = job.get("permissions", {})
-    if perms != {"issues": "write"}:
+    if perms != {"issues": "write", "actions": "read", "checks": "read"}:
         failures.append(
-            f"report-status permissions must be exactly issues: write, "
-            f"got {perms!r}"
+            f"report-status permissions must be issues: write, actions: read and "
+            f"checks: read, got {perms!r}"
         )
 
-    # Check for github-script
+    # Check for the shared reporter action and its checkout
     steps = job.get("steps", [])
-    has_github_script = any(
-        "actions/github-script@" in step.get("uses", "") for step in steps
-    )
-    if not has_github_script:
-        failures.append("report-status must use actions/github-script")
+    uses = [step.get("uses", "") for step in steps]
+    if "./.github/actions/report-status" not in uses:
+        failures.append("report-status must use ./.github/actions/report-status")
+    if not any(u.startswith("actions/checkout@") for u in uses):
+        failures.append("report-status must check out the repository before the shared action")
 
     # Check the artifact download tolerates a missing artifact: a failed discover job
     # uploads nothing, and a download failure would mask the tracking-issue step that

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Regression test for the daily failure-notification job (#321).
 
-The job's logic lives inside an actions/github-script block, which nothing here
-can execute offline. This is a structural guard on the parsed workflow: it
-catches the job being dropped, its trigger condition loosening (e.g. firing on
-every event instead of only a scheduled run), a lost `needs`, or a permission
-scope other than issues: write.
+The job delegates to the shared ./.github/actions/report-status action; its
+behaviour has its own test in tests/test-report-status.py (#989). This is a
+structural guard on the parsed workflow: it catches the job being dropped, its
+trigger condition loosening (e.g. firing on every event instead of only a
+scheduled run), a lost `needs`, or missing action and checks read permissions.
 """
 
 import sys
@@ -32,11 +32,16 @@ def check_job(jobs: dict, name: str) -> list[str]:
     condition = "".join(str(job.get("if", "")).split())
     if condition != "always()&&github.event_name=='schedule'":
         failures.append(f"{name} must run always() but only on a scheduled run, has if: {job.get('if')!r}")
-    if job.get("permissions") != {"issues": "write"}:
-        failures.append(f"{name} permissions must be exactly issues: write, has {job.get('permissions')!r}")
+    if job.get("permissions") != {"issues": "write", "actions": "read", "checks": "read"}:
+        failures.append(
+            f"{name} permissions must be issues: write, actions: read and checks: read, "
+            f"has {job.get('permissions')!r}"
+        )
     uses = [step.get("uses", "") for step in job.get("steps", [])]
-    if not any(u.startswith("actions/github-script@") for u in uses):
-        failures.append(f"{name} no longer uses actions/github-script")
+    if "./.github/actions/report-status" not in uses:
+        failures.append(f"{name} must use the shared ./.github/actions/report-status action")
+    if not any(u.startswith("actions/checkout@") for u in uses):
+        failures.append(f"{name} must check out the repository before the shared action")
     return failures
 
 

@@ -727,9 +727,10 @@ report as JSON, and the markdown report is posted to the job summary.
 **Not scanned**: IAM roles/users (usually free) and CloudFormation bootstrap
 stacks (also free). See the teardown section below for cleanup.
 
-When orphans are found or the discovery fails, the `report-status` job opens
-or comments on the tracking issue `aws-e2e: orphaned resources detected in the
-e2e account`. The issue is closed when the next run finds no orphans.
+When orphans are found, the discovery fails, or a job times out, the
+`report-status` job opens the tracking issue `aws-e2e: orphaned resources
+detected in the e2e account` or updates its single report comment. The issue
+is closed when the next run finds no orphans.
 
 The report is read-only; no resources are deleted. To clean up orphans, run:
 

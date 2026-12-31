@@ -42,6 +42,21 @@ def word($env):
      else {v: ., subs: []} end]
   | {v: (map(.v) | join("") | if test("'") then . else expand($env) end), subs: (map(.subs) | add // [])};
 
+# A heredoc starts at a << outside quotes, substitutions and arithmetic:
+# rg '<<EOF', $((1<<N)) and <<< are not markers. The delimiter is read from
+# the original line, so a quoted delimiter such as <<'EOF' still counts.
+def heredoc_markers($l):
+  [$l | match("\(DEF)(?:\(ANSI)|\(SQ)|\(DQ)|\(SUB))"; "g") | {offset, length}] as $spans
+  | (reduce $spans[] as $m ({s: "", at: 0};
+        .s += ($l[.at:$m.offset] + (" " * $m.length)) | .at = ($m.offset + $m.length))
+     | .s += $l[.at:] | .s) as $mask
+  | [$mask | match("<<"; "g") | .offset]
+  | map(select($mask[. + 2:. + 3] != "<"))
+  | map($l[.:] | match("^<<(?<d>-?)[ \\t]*(?<q>[\\\\'\"]?)(?<e>[A-Za-z_][A-Za-z0-9_.-]*)") | .captures
+        | {dash: (.[0].string == "-"), raw: (.[1].string != ""), end: .[2].string, body: [],
+           shell: ($l | test("(\\A|[\\s;&|/(])(ba|da|z)?sh\\b"))})
+  | map(select(.end | length > 0));
+
 # Heredoc bodies are data: cut them out. Keep them as scripts only when a
 # shell reads them, or their substitutions when the shell expands them.
 def heredocs:
@@ -52,10 +67,7 @@ def heredocs:
         then .bodies += [$w] | .wait |= .[1:]
         else .wait[0].body += [$l] end
     else .text += [$l]
-      | .wait = [$l | gsub("<<<"; "   ")
-          | match("<<(?<d>-?)[ \\t]*(?<q>[\\\\'\"]?)(?<e>[A-Za-z_][A-Za-z0-9_.-]*)"; "g").captures
-          | {dash: (.[0].string == "-"), raw: (.[1].string != ""), end: .[2].string, body: [],
-             shell: ($l | test("(\\A|[\\s;&|/(])(ba|da|z)?sh\\b"))}]
+      | .wait = heredoc_markers($l)
     end)
   | {text: (.text | join("\n")),
      scripts: [(.bodies + .wait)[] | (.body | join("\n")) as $b
@@ -133,8 +145,8 @@ def script($env; $depth): def simple($pipe; $d):
          | select(.[0] == "exec") | .[1:]
          | drop_opts("\\A(-e|--env|-u|--user|-w|--workdir|--env-file|--detach-keys)\\z") | .[1:] | simple("-"; $d + 1))
       else   # plain prefixes: drop the word, its options and their values
-        $r | drop_opts({sudo: "\\A-[ugpCTUDRrth]\\z", env: "\\A(-u|-C|--unset|--chdir)\\z", nice: "\\A-n\\z",
-              xargs: "\\A-[nPILsEdaJRS]\\z", stdbuf: "\\A-[ioe]\\z", exec: "\\A-a\\z", watch: "\\A(-n|--interval)\\z", parallel: "\\A(-j|--jobs)\\z",
+        $r | drop_opts({sudo: "\\A(-[ugpCTUDRrth]|--user|--group|--prompt|--close-from|--chdir|--host|--other-user|--role|--type|--command-timeout)\\z", env: "\\A(-u|-C|--unset|--chdir)\\z", nice: "\\A-n\\z",
+              xargs: "\\A(-[nPILsEdaJRS]|--arg-file|--delimiter|--eof|--max-args|--max-chars|--max-lines|--max-procs|--process-slot-var)\\z", stdbuf: "\\A-[ioe]\\z", exec: "\\A-a\\z", watch: "\\A(-n|--interval)\\z", parallel: "\\A(-j|--jobs)\\z",
               time: "\\A-[fo]\\z"}[$n] // "\\A\\z") | simple($pipe; $d + 1)
       end
     end;
@@ -157,7 +169,7 @@ def script($env; $depth): def simple($pipe; $d):
       else . end)) as $env2
   | reduce $t[] as $x ({cmds: [], cur: [], raw0: null, pipe: "-", redir: null, subs: [], bad: false};
       if $x | test("\\A['\"`\\\\]\\z") then .bad = true
-      elif $x | test("\\A(&&|\\|\\||\\|&?|[;&()\\n])\\z") then
+      elif ($x | test("\\A(&&|\\|\\||\\|&?|[;&()\\n])\\z")) or $x == "{" or $x == "}" then
         .cmds += [{w: .cur, p: .pipe, raw0: .raw0}] | .cur = [] | .raw0 = null | .redir = null
         | .pipe = (if $x | test("\\A\\|&?\\z") then "|" else "-" end)
       elif $x | test("\\A(&|[0-9]+)?[<>]") then .redir = $x

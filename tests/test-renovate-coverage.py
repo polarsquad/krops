@@ -56,8 +56,7 @@ EXPECTED = {
         "kubernetes/kubernetes",
         "siderolabs/talos",
     },
-    "mise.local-talos.toml": {"siderolabs/talos"},
-    "mise.toml": {"astral-sh/uv", "jqlang/jq", "markdownlint-cli2", "nodejs/node"},
+    "mise.toml": {"jdx/mise"},
     "mgmt/azure/capi-providers/capz-system/providers.yaml": {
         "kubernetes-sigs/cluster-api-provider-azure",
     },
@@ -67,7 +66,6 @@ EXPECTED = {
     "mise.gcp.toml": {
         "gcr.io/google.com/cloudsdktool/google-cloud-cli",
     },
-    "mise.azure.toml": {"azure-cli"},
     "virtualized-e2e/lib/wiremock/deployment.yaml.tmpl": {"wiremock/wiremock"},
     "airgap/zarf.yaml": {
         "kubernetes-sigs/cluster-api",

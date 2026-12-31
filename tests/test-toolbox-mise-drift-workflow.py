@@ -121,30 +121,31 @@ def check_report_status_job(jobs: dict) -> list[str]:
         )
 
     perms = job.get("permissions", {})
-    if perms != {"issues": "write"}:
+    if perms != {"issues": "write", "actions": "read", "checks": "read"}:
         failures.append(
-            f"report-status permissions must be exactly issues: write, "
-            f"got {perms!r}"
+            f"report-status permissions must be issues: write, actions: read and "
+            f"checks: read, got {perms!r}"
         )
 
-    script = ""
-    for step in job.get("steps", []):
-        if "actions/github-script@" in step.get("uses", ""):
-            script = (step.get("with", {}) or {}).get("script", "")
-
-    if not script:
-        failures.append("report-status must use actions/github-script")
+    steps = job.get("steps", [])
+    uses = [step.get("uses", "") for step in steps]
+    if not any(u.startswith("actions/checkout@") for u in uses):
+        failures.append("report-status must check out the repository before the shared action")
+    report_step = next(
+        (step for step in steps if step.get("uses", "") == "./.github/actions/report-status"),
+        None,
+    )
+    if report_step is None:
+        failures.append("report-status must use ./.github/actions/report-status")
     else:
-        if f'const title = "{EXPECTED_TITLE}";' not in script:
+        with_block = report_step.get("with", {}) or {}
+        if with_block.get("title") != EXPECTED_TITLE:
             failures.append(
-                f"report-status must track the issue titled {EXPECTED_TITLE!r}"
+                f"report-status must track the issue titled {EXPECTED_TITLE!r}, "
+                f"got {with_block.get('title')!r}"
             )
-        if "process.env.DRIFT" not in script:
-            failures.append("report-status must branch on the drift output")
-        if "issues.create" not in script:
-            failures.append("report-status must open the issue on drift")
-        if 'state: "closed"' not in script:
-            failures.append("report-status must close the issue on match")
+        if "needs.compare.outputs.drift" not in str(with_block.get("finding", "")):
+            failures.append("report-status must pass the drift output as the finding")
 
     return failures
 

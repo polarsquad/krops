@@ -60,7 +60,6 @@ exit 0
 def main() -> None:
     for workflow_name, job_names in (
         ("air-gapped.yml", ("isolated-deploy", "stale-clock")),
-        ("prototype-k3s-mgmt.yml", ("deploy-k3s",)),
     ):
         workflow = (ROOT / ".github/workflows" / workflow_name).read_text()
         for job_name in job_names:

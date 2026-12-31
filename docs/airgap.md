@@ -595,16 +595,19 @@ enforce it.
      every workflow and trigger, the same string keyless signing embeds in
      the certificate SAN. Any workflow that reuses `offline-run.sh` verifies
      correctly by setting that one variable, whether it's `air-gapped.yml`
-     on a schedule, a fork, or a differently-named workflow entirely
-     (`prototype-k3s-mgmt.yml`, PR [#333](https://github.com/polarsquad/krops/pull/333)) — no workflow name, repo,
-     or ref
-     needs hardcoding, and none of it breaks if a workflow file is renamed.
+     on a schedule, a fork, or a differently-named workflow entirely. The
+     removed k3s prototype was the example
+     (`prototype-k3s-mgmt.yml`, PR [#333](https://github.com/polarsquad/krops/pull/333), last at
+     [`b504c4e`](https://github.com/polarsquad/krops/commit/b504c4e12f1b389cde2b3845e95ed37ede190612)).
+     No workflow name, repo, or ref needs hardcoding, and none of it breaks
+     if a workflow file is renamed.
 - Each kind/CAPD "node" is a container running a full nested systemd, and
      a job with a management cluster plus a CAPD workload cluster runs four
      of them at once. Default host inotify limits are sized for one, so
      whichever node's systemd starts second can fail outright ("Failed to
-     allocate manager object: Too many open files"). `prototype-k3s-mgmt.yml`
-     raises `fs.inotify.max_user_watches`/`max_user_instances` (kind's own
+     allocate manager object: Too many open files"). The removed k3s
+     prototype ([`b504c4e`](https://github.com/polarsquad/krops/commit/b504c4e12f1b389cde2b3845e95ed37ede190612))
+     raised `fs.inotify.max_user_watches`/`max_user_instances` (kind's own
      documented values) before creating any node containers. The scheduled
      `air-gapped.yml` (`isolated-deploy` job) raises the same limits; its
      missing step caused

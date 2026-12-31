@@ -883,54 +883,23 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      actions: read
+      checks: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
       - name: Open, update or close the air-gapped failure issue
-        uses: actions/github-script@v9.0.0
-        env:
-          NEEDS: ${{ toJSON(needs) }}
+        uses: ./.github/actions/report-status
         with:
-          script: |
-            const title = "air-gapped: scheduled workflow is failing";
-            const labels = ["bug", "area:airgap", "area:ci", "priority:high"];
-            const { owner, repo } = context.repo;
-            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+          title: "air-gapped: scheduled workflow is failing"
+          labels: "bug,area:airgap,area:ci,priority:high"
+          needs: ${{ toJSON(needs) }}
+          failure_body: |
+            Scheduled run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-            const results = Object.values(JSON.parse(process.env.NEEDS)).map((n) => n.result);
-            const failed = results.includes("failure");
-            if (!failed && !results.every((r) => r === "success")) {
-              return; // cancelled or skipped: neither a failure nor a recovery
-            }
+            Triggered ${{ github.event_name }} at ${{ github.run_started_at }}.
+          resolved_body: |
+            Scheduled run recovered: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-            const issues = await github.paginate(github.rest.issues.listForRepo, {
-              owner,
-              repo,
-              state: "open",
-              per_page: 100,
-            });
-            const matching = issues.filter((i) => !i.pull_request && i.title === title);
-
-            if (failed) {
-              const body = `Scheduled run failed: ${runUrl}\n\nTriggered ${context.eventName} at ${new Date().toISOString()}.`;
-              if (matching.length > 0) {
-                await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
-              } else {
-                await github.rest.issues.create({ owner, repo, title, body, labels });
-              }
-              return;
-            }
-
-            for (const issue of matching) {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: issue.number,
-                body: `Scheduled run recovered: ${runUrl}\n\nClosing automatically.`,
-              });
-              await github.rest.issues.update({
-                owner,
-                repo,
-                issue_number: issue.number,
-                state: "closed",
-                state_reason: "completed",
-              });
-            }
+            Closing automatically.

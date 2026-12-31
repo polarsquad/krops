@@ -14,8 +14,8 @@ on:
       - tests/test_assemble_docs.py
       - .github/workflows/docs.yml
   push:
-    # renovate/**: Renovate branches must go green before automerge.
-    branches: [main, "renovate/**"]
+    # Renovate merges through a PR, so the pull_request runs cover its branches.
+    branches: [main]
     paths:
       - README.md
       - docs/**

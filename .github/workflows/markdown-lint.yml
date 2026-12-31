@@ -9,8 +9,8 @@ on:
       - mise.toml
       - .github/workflows/markdown-lint.yml
   push:
-    # renovate/**: Renovate branches must go green before automerge.
-    branches: [main, "renovate/**"]
+    # Renovate merges through a PR, so the pull_request runs cover its branches.
+    branches: [main]
     paths:
       - "**/*.md"
       - .markdownlint-cli2.jsonc

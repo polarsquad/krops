@@ -329,6 +329,11 @@ jobs:
           uv sync --locked
           uv run python tests/test-report-status.py
 
+      - name: Weekly maintenance check logic (#990)
+        run: |
+          uv sync --locked
+          uv run python tests/test-maintenance-report.py
+
       - name: Every test file runs in a workflow (#995)
         run: python3 tests/test-workflow-test-coverage.py
 

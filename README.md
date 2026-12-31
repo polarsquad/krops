@@ -14,32 +14,6 @@ split. You define clouds, clusters, and applications using the same declarative
 Kubernetes resources, stored in the same Git repository, managed by the same
 team workflow.
 
-## How it works
-
-krops divides responsibilities across three core layers:
-
-- **Cluster lifecycle:** [Cluster API](docs/architecture.md) creates and manages
-  the Kubernetes clusters themselves across supported cloud providers, bare
-  metal, or local Docker environments.
-- **Cloud resources:** Official cloud operators, including AWS Controllers for
-  Kubernetes (ACK), Azure Service Operator (ASO), and Google Cloud Config
-  Connector (KCC), provision cloud services like networks, storage, and IAM
-  roles directly from Kubernetes manifests.
-- **GitOps delivery:** [Flux](docs/architecture.md) monitors the Git repository.
-  When changes merge into the main branch, Flux synchronizes the manifests to
-  the cluster, prompting the controllers to reconcile the infrastructure.
-
-Infrastructure is organized into two tiers: a **management cluster** that runs
-the controllers and creates resources, and one or more **workload clusters**
-where user applications run. Because every component speaks the Kubernetes API,
-your infrastructure and applications share one security model (Kubernetes RBAC),
-one configuration language, and one unified audit log.
-
-For a detailed breakdown of the components and reconciliation sequence, see
-[Architecture](docs/architecture.md). For how this model compares to alternative
-approaches, see [Pattern comparisons](docs/architecture.md#pattern-comparisons)
-and [Crossplane as a resource plane](docs/crossplane.md).
-
 ## Who this is for
 
 krops is designed for platform teams and engineers who already run Kubernetes
@@ -166,6 +140,56 @@ To remove all local clusters and clean up container resources, run:
 scripts/toolbox-run.sh teardown local-host
 ```
 
+## How it works
+
+krops divides responsibilities across three core layers:
+
+- **Cluster lifecycle:** [Cluster API](docs/architecture.md) creates and manages
+  the Kubernetes clusters themselves across supported cloud providers, bare
+  metal, or local Docker environments.
+- **Cloud resources:** Official cloud operators, including AWS Controllers for
+  Kubernetes (ACK), Azure Service Operator (ASO), and Google Cloud Config
+  Connector (KCC), provision cloud services like networks, storage, and IAM
+  roles directly from Kubernetes manifests.
+- **GitOps delivery:** [Flux](docs/architecture.md) monitors the Git repository.
+  When changes merge into the main branch, Flux synchronizes the manifests to
+  the cluster, prompting the controllers to reconcile the infrastructure.
+
+Infrastructure is organized into two tiers: a **management cluster** that runs
+the controllers and creates resources, and one or more **workload clusters**
+where user applications run. Because every component speaks the Kubernetes API,
+your infrastructure and applications share one security model (Kubernetes RBAC),
+one configuration language, and one unified audit log.
+
+For a detailed breakdown of the components and reconciliation sequence, see
+[Architecture](docs/architecture.md). For how this model compares to alternative
+approaches, see [Pattern comparisons](docs/architecture.md#pattern-comparisons)
+and [Crossplane as a resource plane](docs/crossplane.md).
+
+## Documentation and community
+
+- Docs site: <https://krops.build>
+- Contributing guide: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Security policy: [SECURITY.md](SECURITY.md)
+- License: [LICENSE](LICENSE)
+
+## Project status and releases
+
+krops is a working reference implementation, not a packaged product or a
+general-purpose framework. Two of the four milestones are closed: Renovate
+foundations and the Rust bootstrap CLI. The environments milestone is open.
+local-talos is complete. Azure and GCP are wired end to end on main; live
+acceptance runs and automated teardown remain. The hardening milestone
+(air-gap supply chain) is open and waits on a design decision.
+[CONTRIBUTING.md](CONTRIBUTING.md) carries the full milestone table.
+
+Releases have shipped most weeks through the v0.4 line: five releases
+between November 11 and December 29, 2026, the latest v0.4.5. Each release
+publishes the krops-toolbox container image with an SBOM and an artifact
+inventory. [Operations](docs/operations.md#publishing-a-toolbox-release)
+documents how a release is cut, and the [releases
+page](https://github.com/polarsquad/krops/releases) carries the history.
+
 ## Supported environments
 
 To try a cloud environment, configure your cloud credentials once (such as an
@@ -187,6 +211,7 @@ deployment:
 
 ## Going deeper
 
+- [Start here](docs/start-here.md): the entry path into the documentation
 - [Architecture](docs/architecture.md): pillars, reconciliation order, and per-environment details
 - [Operations](docs/operations.md): toolbox usage, prerequisites, pivot recovery, and teardown
 - [Bootstrap CLI](docs/bootstrap-cli.md): the `krops-bootstrap` engine and configuration options
@@ -197,6 +222,7 @@ deployment:
 - [Known issues](docs/known-issues.md): known limitations and constraints with linked sources and confirmed status
 - [konflate](docs/konflate.md): rendered pull request reviews and GitHub Actions gating
 - [Air-gapped krops](docs/airgap.md): Zarf bundle generation, offline installation, and update drills
+- [Agentic workflow](docs/agentic-workflow.md): AI subagents take an issue to a draft PR behind two human gates
 
 ## Repository layout
 

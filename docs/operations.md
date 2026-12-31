@@ -319,13 +319,21 @@ update the matching entry in `bootstrap-rs/Cargo.lock` in the same commit
 lock must ship together, or the tag's `--locked` builds fail (the first
 `v0.3.0` tag had to be re-pointed for exactly this).
 
-**Trigger.** Tag creation stays manual; the workflow consumes an existing
-tag:
+**Trigger.** When a version bump merges to `main`, the `toolbox-release-tag`
+workflow reads the version from `bootstrap-rs/Cargo.toml` after the
+`bootstrap-rs` workflow succeeds. If the tag `vX.Y.Z` does not exist yet, it
+creates the tag on the tested commit and starts `toolbox-release` on the tag.
+A merge that does not change the version releases nothing, and neither does
+a pull request.
+
+You can still make the tag by hand:
 
 ```sh
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
+
+A tag push starts `toolbox-release` and signs with the tag identity.
 
 A failed or incomplete release is re-fired with `workflow_dispatch` on the
 ref that carries the fix, without moving the tag (see
@@ -391,19 +399,19 @@ cosign verify \
 
 A failed or incomplete release cannot be re-fired by pushing the tag
 again (the tag already exists), so the workflow also accepts
-`workflow_dispatch` with an explicit version:
+`workflow_dispatch` with an explicit version. Start the retry on the tag,
+so the run signs with the tag identity that `SECURITY.md` accepts:
 
 ```sh
-gh workflow run toolbox-release.yml --repo polarsquad/krops --ref main -f version=X.Y.Z
+gh workflow run toolbox-release.yml --repo polarsquad/krops --ref vX.Y.Z -f version=X.Y.Z
 ```
 
-The run builds the dispatched ref, so a fix that landed in a new commit
-is picked up by dispatching on the branch that carries it. The dispatch
-version must still match `bootstrap-rs/Cargo.toml` (the same gate as the
-tag path), and a stable version publishes the same tag set as a tag push
-(`X.Y.Z`, `X.Y`, `latest`). A retry re-publishes the same tags, so
-`X.Y.Z` moves to the new build's digest; pull by digest if you need the
-original image.
+A dispatch on a branch such as `main` builds the branch tip and certifies
+`@refs/heads/main`, not the tag identity. The dispatch version must still
+match `bootstrap-rs/Cargo.toml` (the same gate as the tag path), and a
+stable version publishes the same tag set as a tag push (`X.Y.Z`, `X.Y`,
+`latest`). A retry re-publishes the same tags, so `X.Y.Z` moves to the new
+build's digest; pull by digest if you need the original image.
 
 ### E2E AWS account
 
@@ -719,9 +727,10 @@ report as JSON, and the markdown report is posted to the job summary.
 **Not scanned**: IAM roles/users (usually free) and CloudFormation bootstrap
 stacks (also free). See the teardown section below for cleanup.
 
-When orphans are found or the discovery fails, the `report-status` job opens
-or comments on the tracking issue `aws-e2e: orphaned resources detected in the
-e2e account`. The issue is closed when the next run finds no orphans.
+When orphans are found, the discovery fails, or a job times out, the
+`report-status` job opens the tracking issue `aws-e2e: orphaned resources
+detected in the e2e account` or updates its single report comment. The issue
+is closed when the next run finds no orphans.
 
 The report is read-only; no resources are deleted. To clean up orphans, run:
 
@@ -893,7 +902,7 @@ cover the PXE install and first Talos boot. Scope fence: management-only.
 There is no workload cluster and no CNI addon; Talos ships flannel. Verify
 after the pivot with the persisted `.kube/krops-mgmt.yaml` and
 `kubectl get nodes`: one Ready node on the committed endpoint, schedulable
-for the full management plane (`allowSchedulingOnControlPlanes`).
+for the full management plane (no control plane taint).
 
 **OCI Registry (local-host environment only):**
 
@@ -1287,8 +1296,9 @@ teardown`, or `mise run teardown` without `-E <env>`, exits non-zero before
 any check or mutation and lists the valid environments. A
 `KROPS_PROFILE` from `.env` overrides the positional argument, and the line
 reports the override. If that override turns a `teardown local-host` into an
-`aws` teardown, the `aws` path refuses before any change when the controller
-host runs CAPD clusters, and points to `teardown local-host`; see
+`aws` teardown, the `aws` path refuses before any change unless every CAPI
+Cluster on the controller host has AWS infrastructure (for example after a
+local-host, local-talos, Azure or GCP bootstrap); see
 [Teardown controls and behavior](bootstrap-cli.md#teardown-controls-and-behavior).
 
 Azure teardown is manual; the CLI prints the steps.
@@ -1385,7 +1395,7 @@ The task checks shell syntax for the retained lifecycle scripts, runs the
 `bootstrap.toml` manifest cross-check and the toolbox/doc tests, and builds
 every kustomize overlay under `mgmt/`, `workload/`, and `virtualized-e2e/`.
 It is repository development, so it stays a host task on purpose (it needs
-the pinned Python, `uv`, and `kubectl`). Contributors without a host
+the pinned Python, `uv`, `kubectl`, and `talosctl`). Contributors without a host
 toolchain can run the same task in the toolbox, redirecting the uv
 environment off the mount:
 

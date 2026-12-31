@@ -69,6 +69,7 @@ plugins:
   - search
 
 nav:
+  - Start here: start-here.md
   - Home: index.md
   - Architecture: architecture.md
   - Operations: operations.md
@@ -86,6 +87,7 @@ nav:
   - Dependencies: dependencies.md
   - Documentation guidelines: documentation.md
   - Air-gapped krops: airgap.md
+  - Agentic workflow: agentic-workflow.md
   - Crossplane resource plane: crossplane.md
   - WireMock e2e spike findings (AWS): wiremock-e2e-spike-findings-aws.md
   - WireMock e2e spike findings (Azure): wiremock-e2e-spike-findings-azure.md

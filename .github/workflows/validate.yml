@@ -25,6 +25,8 @@ jobs:
 
       - name: Verify airgap ownership invariant
         run: python3 airgap/tests/test-airgap-ownership.py
+      - name: Verify the dependency graph record (#606)
+        run: python3 airgap/tests/test-airgap-dependency-graph.py
       - name: Verify digest token boundary (reject overlong)
         run: python3 airgap/tests/test-digest-regex.py
       - name: Verify failure-notification job wiring (#321)
@@ -37,7 +39,7 @@ jobs:
         run: python3 airgap/tests/test-airgap-kubeadm-images.py
       - name: Verify branch-dispatch signature identity wiring (#328)
         run: python3 airgap/tests/test-airgap-verify-identity.py
-      - name: Verify SBOM decode runs with syft update check disabled
+      - name: Verify the offline verification contract (#810)
         run: python3 airgap/tests/test-airgap-verify-offline.py
       - name: Verify the shared clusterctl-resolution script
         run: python3 airgap/tests/test-resolve-clusterctl.py
@@ -49,6 +51,8 @@ jobs:
         run: python3 airgap/tests/test-airgap-pin-image-digests.py
       - name: Verify host-daemon images are saved and referenced by tag
         run: python3 airgap/tests/test-airgap-host-image-tags.py
+      - name: Verify offline staging removes the old registry's anonymous volume (#876)
+        run: python3 airgap/tests/test-airgap-registry-recreate-volumes.py
       - name: Install tcpdump and shellcheck for the air-gapped workflow test
         run: |
           if ! command -v tcpdump >/dev/null || ! command -v shellcheck >/dev/null; then
@@ -58,6 +62,9 @@ jobs:
         run: python3 airgap/tests/test-airgap-workflow-config.py
       - name: Verify staged update rejection and offline rollback (#369)
         run: python3 airgap/tests/test-airgap-update-rollback.py
+
+      - name: Verify SBOM evidence location with non-default TMPDIR (#137)
+        run: python3 airgap/tests/test-airgap-sbom-evidence.py
 
       - name: Verify aws-orphan-report workflow (#380)
         run: python3 tests/test-aws-orphan-report-workflow.py
@@ -153,6 +160,11 @@ jobs:
 
       - name: Verify Kubernetes version pins share one group
         run: python3 tests/test-renovate-kubernetes-version-grouping.py
+
+      - name: Verify the native mise manager covers the mise pins (#977)
+        env:
+          RENOVATE_GITHUB_COM_TOKEN: ${{ github.token }}
+        run: python3 tests/test-renovate-mise-managers.py
       - name: Verify the cluster-api group's boundaries
         run: python3 tests/test-renovate-cluster-api-grouping.py
 
@@ -214,8 +226,20 @@ jobs:
           python3 tests/test-oci-push-worktree.py
           python3 tests/test-toolbox-run-azure-session.py
 
+      - name: Agentic workflow guard hook and lifecycle wrapper (#906)
+        run: |
+          for script in .claude/hooks/*.sh .claude/bin/local-lifecycle .claude/bin/*.sh; do bash -n "$script"; done
+          bash .claude/hooks/test-guard-bash.sh
+          bash .claude/bin/test-local-lifecycle.sh
+
       - name: Toolbox image trusts the checkout mount (#485)
         run: python3 tests/test-toolbox-git-safe-directory.py
+
+      - name: Agentic workflow secret scan cases (#906)
+        run: bash .claude/skills/issue-to-pr/test-scan-public-text.sh
+
+      - name: Agentic workflow security review paths (#953)
+        run: bash .claude/skills/issue-to-pr/test-sensitive-paths.sh
 
       - name: shell lifecycle scopes MISE_ENV=aws to the aws child (#504)
         run: python3 tests/test-shell-aws-mise-env.py
@@ -254,6 +278,13 @@ jobs:
           uv sync --locked
           uv run python tests/test-gcp-postgres.py
 
+      - name: local-talos machine config validates (#997)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          uv sync --locked
+          uv run python tests/test-local-talos-machine-config.py
+
       - name: kind Corefile pin vs mise.toml (#355)
         run: python3 tests/test-kind-corefile-pin.py
 
@@ -277,6 +308,37 @@ jobs:
 
       - name: aws-e2e-virtualized failure diagnostics (#815)
         run: python3 tests/test-aws-e2e-virtualized-diagnostics.py
+
+      - name: Teardown environment guards (#879, #941)
+        run: |
+          python3 tests/test-teardown-sh-announces-environment.py
+          python3 tests/test-teardown-sh-requires-environment.py
+          python3 tests/test-teardown-sh-refuses-capd-world.py
+          python3 tests/test-teardown-sh-refuses-non-aws-world.py
+
+      - name: Toolbox release and mise-drift workflow wiring (#545, #639)
+        run: |
+          uv sync --locked
+          uv run python tests/test-toolbox-release-workflow.py
+          uv run python tests/test-toolbox-mise-drift-workflow.py
+
+      - name: flux-apps ResourceSet delivery without CRS
+        run: |
+          uv sync --locked
+          uv run python tests/test-flux-apps-resourceset.py
+
+      - name: Shared scheduled-workflow reporter behaviour (#989)
+        run: |
+          uv sync --locked
+          uv run python tests/test-report-status.py
+
+      - name: Weekly maintenance check logic (#990)
+        run: |
+          uv sync --locked
+          uv run python tests/test-maintenance-report.py
+
+      - name: Every test file runs in a workflow (#995)
+        run: python3 tests/test-workflow-test-coverage.py
 
   python-lint:
     name: Lint Python (ruff)

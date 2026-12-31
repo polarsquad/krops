@@ -20,7 +20,9 @@
 //
 // AGENTS.md is excluded (top-level "ignores"): it is an agent-managed
 // file with an owner-curated layout, and rewrapping it for line length
-// is out of scope for the documentation style gate.
+// is out of scope for the documentation style gate. The agent prompts in
+// .claude/agents/ are excluded for the same reason: they are prompts with
+// YAML frontmatter, not documentation pages.
 //
 // Generated directories are ignored as well: markdownlint-cli2 does not
 // read .gitignore, and a local run after `uv sync` or `mise run
@@ -37,6 +39,7 @@
   },
   "ignores": [
     "AGENTS.md",
+    ".claude/agents/**",
     ".venv/**",
     "build/**",
     ".hermes/**",

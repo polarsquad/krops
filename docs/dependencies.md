@@ -15,10 +15,15 @@ Renovate discovers and updates versions in:
 
 - `mise.toml`, `mise.aws.toml`, `mise.azure.toml`, `mise.gcp.toml`,
   `mise.local-host.toml`, and `mise.local-talos.toml`: tool pins and the Zarf
-  CLI pin, plus the azure-cli pipx pin (`mise.azure.toml`) and the gcloud pin
-  (`mise.gcp.toml`, resolved via the gcr.io/google-cloud-cli docker
-  datasource). Explicit per-tool custom managers replace the native mise
-  manager so each pin resolves against the intended upstream project. The
+  CLI pin, plus the azure-cli pipx pin (`mise.azure.toml`), through Renovate's
+  native `mise` manager (issue [#977](https://github.com/polarsquad/krops/issues/977)).
+  Two pins keep explicit custom managers: the gcloud pin (`mise.gcp.toml`,
+  resolved via the gcr.io/google-cloud-cli docker datasource, because the
+  native manager skips it) and the `min_version` self-pin (`jdx/mise`). The
+  native manager gives `kubectl` the depName `kubectl`, so the
+  `kubernetes-version` group lists it next to `kubernetes/kubernetes`, and
+  `flux2` resolves with the `github-tags` datasource, which the `flux` group
+  matches. The
   node pin additionally carries a version cap (issue [#724](https://github.com/polarsquad/krops/issues/724)): the CI
   digest-pinning job installs and runs the pinned Renovate CLI, which only
   accepts node 24.x, so Renovate proposes 24.x updates for the mise node
@@ -75,7 +80,9 @@ Renovate discovers and updates versions in:
   `kubernetes-sigs/cluster-api` repo for version lookup.
 - `.github/workflows/`: GitHub Actions references, the digest-pinned `registry`
   service images, and the Renovate CLI pin used by the digest and managed-pin
-  coverage tests.
+  coverage tests. Actions are pinned to an exact version tag
+  (`actions/checkout@vX.Y.Z`), not to a floating ref (`@main`, `@v7`) or a
+  commit SHA.
 - `pivot.sh`: imperative cert-manager and CAPI Operator chart pins, retained
   and grouped with `bootstrap.toml` and the Git manifests until the native
   shell path retires.
@@ -275,13 +282,18 @@ local build documented in `scripts/toolbox-run.sh`'s header.
    happens.
 3. For toolbox inputs, also require the `bootstrap-rs` workflow's Rust checks
    and container build/smoke job.
-4. For a `kubernetes-version` PR, re-harvest the images kubeadm deploys for
-   the new release (`crictl images` on a node) and reconcile the
-   `airgap/images.txt` component tags (`etcd`, `coredns/coredns`, `pause`)
-   with them before merging.
-5. For a cluster-api group PR that bumps a provider version: mirror the new
-   `capd-manager` tag to `ghcr.io/polarsquad/krops-mirror-capd-manager`
-   before merging. The lockstep test
+4. For a `kubernetes-version` PR, the seven images that kubeadm chooses
+   (the four `kube-*` images, CoreDNS, etcd and pause) do not move with
+   Renovate. When the PR bumps `kindest/node`, run `python3
+   airgap/tests/test-airgap-kubeadm-images.py --fix` and commit what it
+   writes to `airgap/images.txt`. The test checks those pins against the new
+   `kindest/node`'s kubeadm binary and the registry before merging.
+5. For a cluster-api group PR that bumps a provider version, the
+   `capd-manager-mirror` workflow (#987) copies each stable upstream
+   `capd-manager` tag from the pinned Cluster API minor onwards to
+   `ghcr.io/polarsquad/krops-mirror-capd-manager` every Monday before
+   Renovate runs. Start it by hand with `workflow_dispatch` when a tag is
+   needed sooner. The lockstep test
    (`tests/test-renovate-cluster-api-grouping.py`) fails until the mirror
    carries the tag, because the manager pin's tag must equal the provider's
    `spec.version` (#842).

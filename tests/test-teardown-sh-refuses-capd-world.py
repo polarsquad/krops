@@ -6,8 +6,10 @@ teardown after a local-host bootstrap (for example `KROPS_PROFILE=aws` in
 `.env` overriding `teardown local-host`) used to suspend Flux on the local
 cluster and delete the CAPD clusters. The aws path now lists the CAPI
 Clusters with their `spec.infrastructureRef.kind` before any mutation and
-exits 1 when any of them is CAPD (`DevCluster`, or the deprecated
-`DockerCluster`). A failed query refuses too (fail closed). The refusal
+exits 1 unless every one of them is AWS (the #941 allow-list); a CAPD
+Cluster (`DevCluster`, or the deprecated `DockerCluster`) is one case of
+that rule, and `test-teardown-sh-refuses-non-aws-world.py` covers the
+others. A failed query refuses too (fail closed). The refusal
 disarms the EXIT trap, so `FORCE_KIND_DELETE=1` cannot delete kind on the
 way out. The Rust CLI (`krops-bootstrap teardown`) does the same and is
 covered by its in-file unit tests.
@@ -18,7 +20,8 @@ directory with `kubectl`, `kind`, `helm`, `xargs` and `aws`. Every stub
 logs its argv; `aws` exits 1, so AWS is unavailable. No real cluster or
 cloud tool can run. The pass case appends `/usr/bin:/bin` after the stub
 directory so the later steps find coreutils; the stubs still shadow every
-cluster tool.
+cluster tool. The pass case also pins the provider-neutral step 3 wait
+note (#879 item 4).
 """
 import shutil
 import subprocess
@@ -65,18 +68,28 @@ exit {code}
 """
 
 FAIL = (
-    "ERROR: cannot list CAPI clusters to check that the controller host is not a "
-    "local-host (CAPD) world; nothing was changed (re-run once 'kubectl get "
-    "clusters -A' works, or use AWS_ONLY=1 for the AWS orphan sweep only)"
+    "ERROR: cannot list CAPI clusters to check that the controller host is an aws "
+    "world; nothing was changed (re-run once 'kubectl get clusters -A' works, or "
+    "use AWS_ONLY=1 for the AWS orphan sweep only)"
+)
+
+
+# The step 3 wait note. It must not claim that CAPA is deleting AWS
+# resources: the aws path can run against a non-AWS host (#879). Same bytes
+# as CLUSTER_DELETE_WAIT_NOTE in bootstrap-rs/src/teardown.rs.
+WAIT_NOTE = (
+    ">>> (The infrastructure provider deletes each cluster's resources; "
+    "on AWS this typically takes 15–25 minutes)"
 )
 
 
 def refusal(found: str) -> str:
     return (
         "ERROR: refusing the aws teardown: the controller host (the current kubectl "
-        f"context) runs CAPD clusters, so this is a local-host world: {found}; nothing "
-        "was changed. Run 'teardown local-host' instead (a KROPS_PROFILE in .env "
-        "overrides the positional argument)"
+        "context) runs CAPI clusters without AWS infrastructure, so this is not an "
+        f"aws world: {found}; nothing was changed. Run the teardown for the "
+        "environment that created them instead ('teardown local-host' for DevCluster "
+        "or DockerCluster; a KROPS_PROFILE in .env overrides the positional argument)"
     )
 
 
@@ -131,7 +144,15 @@ def mutations(kubectl_log: str) -> list[str]:
     return [line for line in kubectl_log.splitlines() if line.split()[:1] in (["patch"], ["delete"])]
 
 
-def run_case(bash: str, home: str, stub_dir: Path, log_dir: Path, path: str, extra_env: dict):
+def run_case(
+    bash: str,
+    home: str,
+    stub_dir: Path,
+    log_dir: Path,
+    path: str,
+    extra_env: dict,
+    args: tuple = ("aws",),
+):
     for log in log_dir.glob("*.log"):
         log.unlink()
     env = {
@@ -142,7 +163,7 @@ def run_case(bash: str, home: str, stub_dir: Path, log_dir: Path, path: str, ext
         **extra_env,
     }
     return subprocess.run(
-        [bash, str(SCRIPT), "aws"],
+        [bash, str(SCRIPT), *args],
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,
@@ -216,6 +237,10 @@ def main() -> int:
         problems = []
         if "Suspending Flux Kustomizations" not in result.stdout:
             problems.append(f"stdout has no Flux suspension line: {result.stdout!r}")
+        if WAIT_NOTE not in result.stdout.splitlines():
+            problems.append(f"stdout has no provider-neutral wait note: {result.stdout!r}")
+        if "CAPA tears down AWS resources" in result.stdout:
+            problems.append(f"stdout still claims CAPA tears down AWS resources: {result.stdout!r}")
         if "refusing" in result.stderr or "cannot list CAPI clusters to check" in result.stderr:
             problems.append(f"the check refused: {result.stderr!r}")
         if problems:

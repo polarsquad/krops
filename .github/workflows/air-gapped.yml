@@ -88,6 +88,8 @@ jobs:
     needs: build
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
+    env:
+      AIRGAP_SBOM_OUTPUT_DIR: ${{ github.workspace }}/airgap-sbom
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -455,9 +457,14 @@ jobs:
           # no image pull failures, and no events mentioning DNS.
           assert_cluster_clean() {
             local label=$1; shift
-            local bad dns_events
-            bad=$("$@" get pods -A \
-              -o jsonpath='{range .items[*]}{range .status.containerStatuses[*]}{.state.waiting.reason}{"\n"}{end}{end}' 2>/dev/null \
+            local pods_out events_out bad dns_events
+            if ! pods_out=$("$@" get pods -A \
+              -o jsonpath='{range .items[*]}{range .status.containerStatuses[*]}{.state.waiting.reason}{"\n"}{end}{end}' 2>&1); then
+              echo "::error::$label: kubectl failed to list pods:"
+              echo "$pods_out"
+              return 1
+            fi
+            bad=$(printf '%s\n' "$pods_out" \
               | grep -E '^(CrashLoopBackOff|ErrImagePull|ImagePullBackOff)$' | sort -u)
             if [ -n "$bad" ]; then
               echo "::error::$label: pods degraded during the isolated deploy:"
@@ -468,7 +475,12 @@ jobs:
             # coredns pod names in ordinary lifecycle events. Flux ends its
             # artifact events with the artifact's git remote and branch name;
             # a "dns" there is not a DNS failure, so drop that text first.
-            dns_events=$("$@" get events -A 2>/dev/null | sed "s/, origin source '.*//" | grep -iE '\bdns\b|no such host|server misbehaving|temporary failure in name resolution|failed to resolve')
+            if ! events_out=$("$@" get events -A 2>&1); then
+              echo "::error::$label: kubectl failed to list events:"
+              echo "$events_out"
+              return 1
+            fi
+            dns_events=$(printf '%s\n' "$events_out" | sed "s/, origin source '.*//" | grep -iE '\bdns\b|no such host|server misbehaving|temporary failure in name resolution|failed to resolve')
             if [ -n "$dns_events" ]; then
               echo "::error::$label: events referencing DNS during the isolated deploy:"
               echo "$dns_events"
@@ -554,6 +566,15 @@ jobs:
 
           exit "$deploy_result"
 
+      - name: Require isolated SBOM evidence
+        if: always()
+        run: |
+          if [ ! -d "$AIRGAP_SBOM_OUTPUT_DIR" ] || \
+             [ -z "$(find "$AIRGAP_SBOM_OUTPUT_DIR" -type f -name '*.json' -print -quit)" ]; then
+            echo "::error::No extracted SBOM JSON found in $AIRGAP_SBOM_OUTPUT_DIR"
+            exit 1
+          fi
+
       - name: Store isolated deployment evidence
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -562,7 +583,7 @@ jobs:
           path: |
             /tmp/airgap-offline-run.log
             /tmp/airgap-offline-summary.txt
-            /tmp/airgap-sbom.*
+            ${{ github.workspace }}/airgap-sbom/
             /tmp/airgap-public-egress.pcap
             /tmp/airgap-public-egress-all.txt
             /tmp/airgap-public-egress.txt
@@ -609,7 +630,7 @@ jobs:
           # + one zarf verify extraction (a full unpack of the package;
           # measured 1.7-2.5 GiB for the 1.6 GiB package). verify-package.sh
           # redirects that extraction via zarf --tmpdir to a sibling of the
-          # SBOM dir and removes it on every exit path (zarf 0.88.0 also
+          # SBOM dir and removes it on every exit path (zarf also
           # leaks it on a failed verify, so the cleanup is load-bearing).
           # The fixtures hardlink the pristine package, which only works on
           # the same filesystem, so all test scratch lives under the
@@ -650,6 +671,8 @@ jobs:
     needs: build
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
+    env:
+      AIRGAP_SBOM_OUTPUT_DIR: ${{ github.workspace }}/airgap-sbom
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -825,6 +848,15 @@ jobs:
             cat /tmp/airgap-stale-clock-recovery.out
           fi
 
+      - name: Require stale clock SBOM evidence
+        if: always()
+        run: |
+          if [ ! -d "$AIRGAP_SBOM_OUTPUT_DIR" ] || \
+             [ -z "$(find "$AIRGAP_SBOM_OUTPUT_DIR" -type f -name '*.json' -print -quit)" ]; then
+            echo "::error::No extracted SBOM JSON found in $AIRGAP_SBOM_OUTPUT_DIR"
+            exit 1
+          fi
+
       - name: Store stale clock evidence
         # Runs after the clock restore: the runner agent's own TLS
         # verification is time-sensitive, so nothing uploads under a skewed
@@ -836,6 +868,7 @@ jobs:
           path: |
             /tmp/airgap-offline-run.log
             /tmp/airgap-offline-summary.txt
+            ${{ github.workspace }}/airgap-sbom/
             /tmp/airgap-cert-manager-debug.txt
             /tmp/airgap-workload-debug.txt
             /tmp/airgap-stale-clock-skew.out
@@ -850,54 +883,23 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      actions: read
+      checks: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
       - name: Open, update or close the air-gapped failure issue
-        uses: actions/github-script@v9.0.0
-        env:
-          NEEDS: ${{ toJSON(needs) }}
+        uses: ./.github/actions/report-status
         with:
-          script: |
-            const title = "air-gapped: scheduled workflow is failing";
-            const labels = ["bug", "area:airgap", "area:ci", "priority:high"];
-            const { owner, repo } = context.repo;
-            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+          title: "air-gapped: scheduled workflow is failing"
+          labels: "bug,area:airgap,area:ci,priority:high"
+          needs: ${{ toJSON(needs) }}
+          failure_body: |
+            Scheduled run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-            const results = Object.values(JSON.parse(process.env.NEEDS)).map((n) => n.result);
-            const failed = results.includes("failure");
-            if (!failed && !results.every((r) => r === "success")) {
-              return; // cancelled or skipped: neither a failure nor a recovery
-            }
+            Triggered ${{ github.event_name }} at ${{ github.run_started_at }}.
+          resolved_body: |
+            Scheduled run recovered: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-            const issues = await github.paginate(github.rest.issues.listForRepo, {
-              owner,
-              repo,
-              state: "open",
-              per_page: 100,
-            });
-            const matching = issues.filter((i) => !i.pull_request && i.title === title);
-
-            if (failed) {
-              const body = `Scheduled run failed: ${runUrl}\n\nTriggered ${context.eventName} at ${new Date().toISOString()}.`;
-              if (matching.length > 0) {
-                await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
-              } else {
-                await github.rest.issues.create({ owner, repo, title, body, labels });
-              }
-              return;
-            }
-
-            for (const issue of matching) {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: issue.number,
-                body: `Scheduled run recovered: ${runUrl}\n\nClosing automatically.`,
-              });
-              await github.rest.issues.update({
-                owner,
-                repo,
-                issue_number: issue.number,
-                state: "closed",
-                state_reason: "completed",
-              });
-            }
+            Closing automatically.

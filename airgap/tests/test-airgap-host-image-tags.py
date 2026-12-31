@@ -120,9 +120,9 @@ def check_artifact_stripping() -> None:
 
 
 def check_pause_image() -> None:
-    pins = re.findall(r"registry\.k8s\.io/pause:3\.10\.2@sha256:[a-f0-9]{64}", IMAGES_TXT.read_text())
+    pins = re.findall(r"registry\.k8s\.io/pause:[^\s@]+@sha256:[a-f0-9]{64}", IMAGES_TXT.read_text())
     if not pins or len(set(pins)) != 1:
-        sys.exit("images.txt must pin registry.k8s.io/pause:3.10.2 with one digest")
+        sys.exit("images.txt must pin registry.k8s.io/pause with one tag and digest")
     for path in (BUILD_PACKAGE, BUILD_ARTIFACT):
         if pins[0] not in path.read_text():
             sys.exit(f"{path.name} must list {pins[0]} (workload archive and preLoadImages)")

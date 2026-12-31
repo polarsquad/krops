@@ -46,6 +46,18 @@ class KubernetesVersionGroupingTest(unittest.TestCase):
             with self.subTest(dependency=case[:2]):
                 self.assertEqual(result["groupName"] == "kubernetes-version", case[2])
 
+    def test_native_mise_kubectl_joins_group(self):
+        # The native mise manager gives kubectl the depName "kubectl" with
+        # packageName kubernetes/kubernetes (#977); it must still group.
+        results = apply_package_rules([
+            {
+                "depName": "kubectl", "packageName": "kubernetes/kubernetes",
+                "datasource": "github-tags", "manager": "mise",
+                "packageFile": "mise.toml",
+            }
+        ])
+        self.assertEqual(results[0]["groupName"], "kubernetes-version")
+
     def test_group_does_not_split_major_minor(self):
         # One PR at the newest version: no rule may force separate major/minor
         # PRs for group members (the old kindest/node isolation rule did).

@@ -137,11 +137,11 @@ separate from the 1-day throwaway package artifacts, so an operator can
 download the few-KB record long after a nightly package has expired and
 inspect exactly what that package version contains, offline. The offline
 gate is `airgap/tests/test-airgap-dependency-graph.py` (in `mise run
-validate` and the `air-gapped` build job, which runs `mise run validate`
-before packaging): it renders the record against the repository and checks
-the schema version, the required fields, that every zarf.yaml component
-image and every `images.txt` line are present, and that a malformed
-package digest is rejected.
+validate`, the `validate` workflow on pull requests, and the `air-gapped`
+build job, which runs `mise run validate` before packaging): it renders the
+record against the repository and checks the schema version, the required
+fields, that every zarf.yaml component image and every `images.txt` line are
+present, and that a malformed package digest is rejected.
 
 ## Architecture
 
@@ -203,9 +203,10 @@ The verification linchpin is the agent's **image rewrite** plus a Ready
 | `archives/charts/{flux-operator,podinfo}-*.tgz` | OCI charts seeded into krops-registry |
 | `config-artifact/` | trimmed GitOps tree, re-pushed as `krops:latest` |
 
-The CI artifact excludes the `zarf` CLI; fetch it via mise or the Zarf release
-for the deploy host's target OS before crossing the gap. The package itself
-contains the matching arm64 `clusterctl` binary for macOS and Linux.
+The CI artifact excludes the `zarf` CLI; fetch it in the version pinned in
+`mise.toml`, via mise or the Zarf release for the deploy host's target OS,
+before crossing the gap. The package itself contains the matching arm64
+`clusterctl` binary for macOS and Linux.
 CAAPH is applied by the deploy action rather than tracked as a Zarf manifest,
 so `zarf package remove` does not remove it; the supported teardown deletes the
 kind cluster that hosts it.
@@ -271,6 +272,12 @@ connection the gap must not make. CI performs these steps while public egress is
 monitored; the extracted SBOM directory is retained with the deployment
 evidence. Any verification failure aborts before staging.
 
+CI sets `AIRGAP_SBOM_OUTPUT_DIR` to a fixed runner directory and uploads its
+extracted JSON files. The isolated and stale-clock jobs fail if that evidence
+is missing, including when `TMPDIR` points outside `/tmp`. Local runs can
+leave `AIRGAP_SBOM_OUTPUT_DIR` unset; the script then creates a fresh directory
+under `${TMPDIR:-/tmp}` and reports its path in the summary.
+
 The deploy-time renders (`capi-core`, `capi-providers`, and `caaph` in
 `airgap/zarf.yaml`) run `clusterctl generate provider` with
 `CLUSTERCTL_DISABLE_VERSIONCHECK=true`, exported by
@@ -298,6 +305,12 @@ daemon): `CLUSTER_NAME`, `AIRGAP_CLUSTER_NAME`, `WORKLOAD_REGISTRY_HOST`,
 
 - The package checksum and signature verify against either the pinned upstream
   workflow identity or the explicitly supplied public key.
+- Keyless verification needs no online lookup. It requires the transparency log
+  entry embedded in the package, and checks it against the Sigstore
+  [trust root built into the `zarf` binary](https://github.com/zarf-dev/zarf/blob/v1.2.0/src/pkg/signing/trustedroot.go).
+  The gap-side `zarf` must therefore be the version pinned in `mise.toml`:
+  another version may carry a different trust root. Verification with
+  `ZARF_VERIFY_KEY` does not use the trust root.
 - Extracted SBOM JSON files are decoded by syft itself (`zarf tools sbom
   convert`, update check disabled so this decode makes no update-check request);
   every document must decode as a Syft SBOM, and at least one document must
@@ -582,16 +595,19 @@ enforce it.
      every workflow and trigger, the same string keyless signing embeds in
      the certificate SAN. Any workflow that reuses `offline-run.sh` verifies
      correctly by setting that one variable, whether it's `air-gapped.yml`
-     on a schedule, a fork, or a differently-named workflow entirely
-     (`prototype-k3s-mgmt.yml`, PR [#333](https://github.com/polarsquad/krops/pull/333)) — no workflow name, repo,
-     or ref
-     needs hardcoding, and none of it breaks if a workflow file is renamed.
+     on a schedule, a fork, or a differently-named workflow entirely. The
+     removed k3s prototype was the example
+     (`prototype-k3s-mgmt.yml`, PR [#333](https://github.com/polarsquad/krops/pull/333), last at
+     [`b504c4e`](https://github.com/polarsquad/krops/commit/b504c4e12f1b389cde2b3845e95ed37ede190612)).
+     No workflow name, repo, or ref needs hardcoding, and none of it breaks
+     if a workflow file is renamed.
 - Each kind/CAPD "node" is a container running a full nested systemd, and
      a job with a management cluster plus a CAPD workload cluster runs four
      of them at once. Default host inotify limits are sized for one, so
      whichever node's systemd starts second can fail outright ("Failed to
-     allocate manager object: Too many open files"). `prototype-k3s-mgmt.yml`
-     raises `fs.inotify.max_user_watches`/`max_user_instances` (kind's own
+     allocate manager object: Too many open files"). The removed k3s
+     prototype ([`b504c4e`](https://github.com/polarsquad/krops/commit/b504c4e12f1b389cde2b3845e95ed37ede190612))
+     raised `fs.inotify.max_user_watches`/`max_user_instances` (kind's own
      documented values) before creating any node containers. The scheduled
      `air-gapped.yml` (`isolated-deploy` job) raises the same limits; its
      missing step caused
@@ -682,10 +698,12 @@ of `apply` is active + .staging + one extraction (~5.8 GiB for the current
 package). `verify-package.sh` points zarf's temporary directory (the global
 `--tmpdir` flag) at a sibling of the SBOM output directory and removes it on
 every exit path. Zarf leaves the extraction directory behind when
-verification fails, so that cleanup is what reclaims the space on a rejected
-package. Budget the peak on the filesystem holding `archives/`; when `TMPDIR`
-is on another filesystem, the extraction is budgeted there instead (see the
-storage section below).
+verification fails (checked in the
+[Zarf v1.2.0 source](https://github.com/zarf-dev/zarf/blob/v1.2.0/src/pkg/packager/layout/package.go)),
+so that cleanup is what reclaims the space on a rejected package. Budget the
+peak on the filesystem holding `archives/`; when `TMPDIR` is on another
+filesystem, the extraction is budgeted there instead (see the storage section
+below).
 The nightly `update-rollback` job (air-gapped.yml) keeps all test scratch on
 that filesystem (the test fixtures hardlink the pristine package, which
 requires the same filesystem) and checks free space against this model before

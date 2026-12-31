@@ -70,7 +70,7 @@ registry_failure() {
 
 if ! docker ps --filter "name=^${REGISTRY_NAME}$" --format '{{.Names}}' | grep -q "$REGISTRY_NAME"; then
   echo ">>> Creating registry container '${REGISTRY_NAME}' (localhost:${REGISTRY_PORT})..."
-  docker rm -f "$REGISTRY_NAME" >/dev/null 2>&1 || true
+  docker rm -f -v "$REGISTRY_NAME" >/dev/null 2>&1 || true
   docker run -d --name "$REGISTRY_NAME" --network kind \
     -p "127.0.0.1:${REGISTRY_PORT}:5000" \
     --health-cmd='wget --spider --quiet http://localhost:5000/v2/ || exit 1' \

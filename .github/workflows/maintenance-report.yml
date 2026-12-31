@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: maintenance-report
+
+# Weekly checks with no cloud login (#990): Kubernetes support end dates for
+# the pinned EKS, AKS and GKE versions, blocked or failed Renovate updates on
+# the dependency dashboard, and the connectedk8s extension pin. It opens or
+# updates one issue through the shared reporter (#989).
+
+"on":
+  schedule:
+    # Monday 08:00 UTC, after Renovate's Monday 06:00 Europe/Helsinki run.
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-report
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check support end dates, updates and extensions
+    runs-on: ubuntu-latest
+    if: github.repository_owner == 'polarsquad'
+    permissions:
+      contents: read
+      issues: read
+    timeout-minutes: 15
+    outputs:
+      finding: ${{ steps.check.outputs.finding }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.14.0"
+
+      - name: Run the weekly maintenance check
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          uv sync --locked
+          uv run python tools/maintenance_report.py --github-output "$GITHUB_OUTPUT" > maintenance-report.md
+          cat maintenance-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: maintenance-report
+          path: maintenance-report.md
+
+  report-status:
+    name: Update tracking issue
+    needs: check
+    if: always() && github.repository_owner == 'polarsquad'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      actions: read
+      checks: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Download the report
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: maintenance-report
+        continue-on-error: true
+
+      - name: Read the report body
+        id: report
+        run: |
+          if [ -f maintenance-report.md ]; then
+            {
+              echo 'body<<KROPS_MAINTENANCE_REPORT_EOF'
+              cat maintenance-report.md
+              echo 'KROPS_MAINTENANCE_REPORT_EOF'
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open, update or close the maintenance issue
+        uses: ./.github/actions/report-status
+        with:
+          title: "maintenance: weekly check found items to look at"
+          labels: "area:operations"
+          needs: ${{ toJSON(needs) }}
+          finding: ${{ needs.check.outputs.finding }}
+          failure_body: |
+            The weekly maintenance check failed. Check [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details.
+          body: ${{ steps.report.outputs.body }}
+          resolved_body: |
+            Resolved: the weekly maintenance check found nothing new in [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).

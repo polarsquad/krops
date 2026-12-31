@@ -56,8 +56,7 @@ EXPECTED = {
         "kubernetes/kubernetes",
         "siderolabs/talos",
     },
-    "mise.local-talos.toml": {"siderolabs/talos"},
-    "mise.toml": {"astral-sh/uv", "markdownlint-cli2", "nodejs/node"},
+    "mise.toml": {"jdx/mise"},
     "mgmt/azure/capi-providers/capz-system/providers.yaml": {
         "kubernetes-sigs/cluster-api-provider-azure",
     },
@@ -67,11 +66,26 @@ EXPECTED = {
     "mise.gcp.toml": {
         "gcr.io/google.com/cloudsdktool/google-cloud-cli",
     },
-    "mise.azure.toml": {"azure-cli"},
     "virtualized-e2e/lib/wiremock/deployment.yaml.tmpl": {"wiremock/wiremock"},
     "airgap/zarf.yaml": {
         "kubernetes-sigs/cluster-api",
         "kubernetes-sigs/cluster-api-addon-provider-helm",
+        "ghcr.io/controlplaneio-fluxcd/charts/flux-operator",
+    },
+    "airgap/manifests/flux-instance.yaml": {
+        "ghcr.io/fluxcd/source-controller",
+        "ghcr.io/fluxcd/kustomize-controller",
+        "ghcr.io/fluxcd/helm-controller",
+        "ghcr.io/fluxcd/notification-controller",
+    },
+    "airgap/values/flux-operator.yaml": {
+        "ghcr.io/controlplaneio-fluxcd/flux-operator",
+    },
+    "airgap/values/cert-manager.yaml": {
+        "quay.io/jetstack/cert-manager-controller",
+        "quay.io/jetstack/cert-manager-cainjector",
+        "quay.io/jetstack/cert-manager-webhook",
+        "quay.io/jetstack/cert-manager-startupapicheck",
     },
 }
 

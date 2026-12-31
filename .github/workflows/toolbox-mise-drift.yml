@@ -88,84 +88,28 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      actions: read
+      checks: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
       - name: Open, update or close the drift issue
-        uses: actions/github-script@v9.0.0
-        env:
-          JOB_RESULT: ${{ needs.compare.result }}
-          DRIFT: ${{ needs.compare.outputs.drift }}
-          PINNED_MISE: ${{ needs.compare.outputs.pinned_mise || 'unknown' }}
-          IMAGE_MISE: ${{ needs.compare.outputs.image_mise || 'unknown' }}
+        uses: ./.github/actions/report-status
         with:
-          script: |
-            const title = "toolbox: :latest mise version drift (release needed)";
-            const labels = ["area:operations"];
-            const { owner, repo } = context.repo;
-            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+          title: "toolbox: :latest mise version drift (release needed)"
+          labels: "area:operations"
+          needs: ${{ toJSON(needs) }}
+          finding: ${{ needs.compare.outputs.drift }}
+          failure_body: |
+            The drift guard itself failed. Check [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details.
+          body: |
+            Published `ghcr.io/polarsquad/krops-toolbox:latest` carries mise `${{ needs.compare.outputs.image_mise || 'unknown' }}`, but main's `mise.toml` self-pin requires mise `${{ needs.compare.outputs.pinned_mise || 'unknown' }}`. The default toolbox path (`scripts/toolbox-run.sh`) fails at the first mise-shim tool call for fresh checkouts until a toolbox release refreshes the tag (issue #639).
 
-            const jobStatus = process.env.JOB_RESULT;
-            if (jobStatus !== "success" && jobStatus !== "failure") {
-              return; // cancelled or skipped: neither a failure nor a recovery
-            }
+            Resolution: cut a toolbox release from current main (bump the `bootstrap-rs/Cargo.toml` version and lock in one PR, merge it, then tag `v<version>` on the bump's merge commit and push the tag; `toolbox-release.yml` republishes `latest` for stable versions). Afterwards `docker run --rm --entrypoint mise ghcr.io/polarsquad/krops-toolbox:latest version` must report `${{ needs.compare.outputs.pinned_mise || 'unknown' }}`.
 
-            async function getIssue() {
-              const { data: issues } = await github.rest.issues.listForRepo({
-                owner,
-                repo,
-                state: "open",
-                per_page: 100,
-              });
-              return issues.find(i => i.title === title);
-            }
+            Until then: the local-build workaround documented in `scripts/toolbox-run.sh` header.
 
-            async function openOrComment(body) {
-              const issue = await getIssue();
-              if (!issue) {
-                const { data: created } = await github.rest.issues.create({
-                  owner,
-                  repo,
-                  title,
-                  labels,
-                  body,
-                });
-                console.log(`Opened issue #${created.number}`);
-              } else {
-                await github.rest.issues.createComment({
-                  owner,
-                  repo,
-                  issue_number: issue.number,
-                  body,
-                });
-                console.log(`Commented on issue #${issue.number}`);
-              }
-            }
-
-            const pinned = process.env.PINNED_MISE;
-            const imageMise = process.env.IMAGE_MISE;
-
-            if (jobStatus === "failure") {
-              await openOrComment(
-                `The drift guard itself failed. Check [workflow run](${runUrl}) for details.`
-              );
-            } else if (process.env.DRIFT === "true") {
-              await openOrComment(
-                `Published \`ghcr.io/polarsquad/krops-toolbox:latest\` carries mise \`${imageMise}\`, but main's \`mise.toml\` self-pin requires mise \`${pinned}\`. The default toolbox path (\`scripts/toolbox-run.sh\`) fails at the first mise-shim tool call for fresh checkouts until a toolbox release refreshes the tag (issue #639).\n\nResolution: cut a toolbox release from current main (bump the \`bootstrap-rs/Cargo.toml\` version and lock in one PR, merge it, then tag \`v<version>\` on the bump's merge commit and push the tag; \`toolbox-release.yml\` republishes \`latest\` for stable versions). Afterwards \`docker run --rm --entrypoint mise ghcr.io/polarsquad/krops-toolbox:latest version\` must report \`${pinned}\`.\n\nUntil then: the local-build workaround documented in \`scripts/toolbox-run.sh\`'s header.\n\nDetected in [workflow run](${runUrl}).`
-              );
-            } else {
-              const issue = await getIssue();
-              if (issue) {
-                await github.rest.issues.update({
-                  owner,
-                  repo,
-                  issue_number: issue.number,
-                  state: "closed",
-                });
-                await github.rest.issues.createComment({
-                  owner,
-                  repo,
-                  issue_number: issue.number,
-                  body: `Resolved: published :latest matches the main self-pin (mise \`${imageMise}\`) in [workflow run](${runUrl}).`,
-                });
-                console.log(`Closed issue #${issue.number}`);
-              }
-            }
+            Detected in [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
+          resolved_body: |
+            Resolved: published :latest matches the main self-pin (mise `${{ needs.compare.outputs.image_mise || 'unknown' }}`) in [workflow run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).

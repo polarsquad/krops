@@ -1,0 +1,45 @@
+name: Report status to a tracking issue
+description: >
+  Open, update or close one tracking issue from a scheduled workflow run.
+  Shared by air-gapped, aws-orphan-report and toolbox-mise-drift (#989).
+
+inputs:
+  title:
+    description: Issue title to track
+    required: true
+  labels:
+    description: Comma-separated labels for a new issue
+    default: ""
+  needs:
+    description: The calling job's toJSON(needs)
+    required: true
+  finding:
+    description: '"true" when a successful check has something to report'
+    default: "false"
+  failure_body:
+    description: Markdown text when a job failed or timed out
+    default: ""
+  body:
+    description: Markdown text when a successful check has a finding
+    default: ""
+  resolved_body:
+    description: Markdown text posted when the check recovers
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Update the tracking issue
+      uses: actions/github-script@v9.0.0
+      env:
+        REPORT_TITLE: ${{ inputs.title }}
+        REPORT_LABELS: ${{ inputs.labels }}
+        REPORT_NEEDS: ${{ inputs.needs }}
+        REPORT_FINDING: ${{ inputs.finding }}
+        REPORT_FAILURE_BODY: ${{ inputs.failure_body }}
+        REPORT_BODY: ${{ inputs.body }}
+        REPORT_RESOLVED: ${{ inputs.resolved_body }}
+      with:
+        script: |
+          const { report } = require('./.github/actions/report-status/report.js');
+          await report({ github, context, env: process.env });

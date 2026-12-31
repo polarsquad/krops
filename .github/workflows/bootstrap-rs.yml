@@ -12,6 +12,7 @@ on:
       - "mise.gcp.toml"
       - "mise.local-host.toml"
       - ".dockerignore"
+      - "bootstrap.toml"
       - ".github/workflows/bootstrap-rs.yml"
   pull_request:
     paths:
@@ -22,6 +23,7 @@ on:
       - "mise.gcp.toml"
       - "mise.local-host.toml"
       - ".dockerignore"
+      - "bootstrap.toml"
       - ".github/workflows/bootstrap-rs.yml"
 
 permissions:

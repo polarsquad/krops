@@ -183,11 +183,15 @@ Add the checks for the surfaces you changed:
 | Markdown | `mise run markdown-lint`; note that `.markdownlint-cli2.jsonc` deliberately excludes `AGENTS.md` |
 | `airgap/` | `python3 airgap/tests/test-airgap-image-digests.py --all`; run the documented offline package drill for lifecycle changes |
 | Lifecycle scripts or CLI behavior | Full local-host bootstrap and teardown through the toolbox |
+| `.claude/` (the agentic workflow) | `bash .claude/hooks/test-guard-bash.sh`, `bash .claude/bin/test-local-lifecycle.sh`; rerun the eval cases in `.claude/skills/issue-to-pr/evals/cases.md` |
 | `renovate.json5` or dependency discovery | The dry-run and regression checks below |
 
 CI additionally runs YAML lint, external link checks, rendered Flux diffs,
 CI-only Renovate and air-gap gates, and path-selected release or end-to-end
 workflows. Verify checks against the PR head SHA, not an earlier run.
+The air-gapped deployment jobs set `AIRGAP_SBOM_OUTPUT_DIR` to a fixed
+workspace directory, require extracted SBOM JSON, and upload that directory
+as evidence. Local `offline-run.sh` runs use `TMPDIR` when the override is unset.
 
 ## Editing renovate.json5
 
@@ -196,12 +200,12 @@ for every new pin. `renovate-config-validator` checks syntax only; prove real
 extraction and replacement behavior before pushing.
 
 Use the Renovate version pinned in `.github/workflows/validate.yml`, which the
-command below reads from that file, and the latest Node 24:
+command below reads from that file, and the Node version pinned in `mise.toml`:
 
 ```sh
 RENOVATE_VERSION=$(sed -n 's/.*npm install --global renovate@//p' .github/workflows/validate.yml)
 GITHUB_COM_TOKEN=$(gh auth token) RENOVATE_TOKEN=$(gh auth token) \
-  LOG_LEVEL=debug mise x node@24 -- npx --yes -p "renovate@${RENOVATE_VERSION}" \
+  LOG_LEVEL=debug mise x node -- npx --yes -p "renovate@${RENOVATE_VERSION:?not found in .github/workflows/validate.yml}" \
   renovate --platform=local --dry-run=full > /tmp/krops-renovate.log 2>&1
 ```
 
@@ -240,6 +244,8 @@ Load only the references relevant to the task:
 - `docs/airgap.md`: offline bundle build, deployment, verification, and update
   drills.
 - `docs/konflate.md`: rendered PR review and its CI gate.
+- `docs/agentic-workflow.md`: the `issue-to-pr` agentic workflow in
+  `.claude/`: steps, human gates, subagents, the guard hook and eval mode.
 - `docs/known-issues.md`: current limitations and acceptance status. Consult
   it before promising or running a live environment.
 - `docs/documentation.md`: documentation ownership, placement, links, and

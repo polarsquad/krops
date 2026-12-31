@@ -75,7 +75,18 @@ else
 fi
 
 step "1. verify package signature, checksums, and embedded SBOMs"
-SBOM_OUTPUT=$(mktemp -d "${TMPDIR:-/tmp}/airgap-sbom.XXXXXX")
+if [ -n "${AIRGAP_SBOM_OUTPUT_DIR:-}" ]; then
+  SBOM_OUTPUT=$AIRGAP_SBOM_OUTPUT_DIR
+  if ! mkdir -p "$SBOM_OUTPUT"; then
+    fail "could not create SBOM evidence directory: $SBOM_OUTPUT"
+    exit 1
+  fi
+else
+  SBOM_OUTPUT=$(mktemp -d "${TMPDIR:-/tmp}/airgap-sbom.XXXXXX") || {
+    fail "could not create temporary SBOM evidence directory"
+    exit 1
+  }
+fi
 if airgap_verify_package "$PACKAGE" "$SBOM_OUTPUT"; then
   pass "package signature, checksums, and embedded SBOMs verified offline ($SBOM_OUTPUT)"
 else

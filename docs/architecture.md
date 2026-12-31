@@ -325,7 +325,7 @@ cert-manager (the Azure resources moved to the management cluster in issue #559)
 The `gcp` environment mirrors `azure`: a disposable kind cluster bootstraps
 Flux, CAPG v1.13.1-zonal.1 (the zonal fork) provisions a GKE management cluster
 (`europe-north1-management`), the pivot moves the management objects into
-it, and the management cluster's Config Connector (KCC 1.162.0) reconciles
+it, and the management cluster's Config Connector (KCC) reconciles
 the GCP workload resources from
 `mgmt/gcp/infrastructure/workload-resources/` (issue [#560](https://github.com/polarsquad/krops/issues/560): the
 workload
@@ -372,7 +372,7 @@ flowchart TD
         CAPIS[capi-system]
         CAPGS["capg-system (CAPG v1.13.1-zonal.1)<br/>WIF credential Secret, secret-free"]
         CAAPH[caaph-system]
-        KCCO["kcc-operator (1.162.0, Helm chart via OCIRepository)"]
+        KCCO["kcc-operator (Helm chart via OCIRepository)"]
         KCC["kcc (ConfigConnector in cnrm-system)<br/>WIF credential Secret"]
         KCCI["kcc-identity (KCC-managed)<br/>krops pool + mgmt provider + GSA grants"]
         WRES["workload-resources (KCC CRs, issue #560)<br/>networking / storage / postgres / iam"]

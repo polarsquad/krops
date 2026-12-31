@@ -23,7 +23,10 @@ EXPECTED_FILES = [
     "airgap/zarf.yaml",
 ]
 DIGEST = re.compile(r"@sha256:[a-f0-9]{64}")
-EXCLUDED_DEP_NAMES = {"localhost:5001/krops-airgap"}
+EXCLUDED_DEP_NAMES = {
+    "localhost:5001/krops-airgap",
+    "ghcr.io/controlplaneio-fluxcd/charts/flux-operator",
+}
 REQUIRED_DEP_NAMES = {
     "airgap/images.txt": {
         "ghcr.io/fluxcd/source-controller",

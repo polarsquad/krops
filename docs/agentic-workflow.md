@@ -7,9 +7,7 @@ A human approves the plan before any code is written and approves the push
 before anything reaches GitHub. Agents never merge.
 
 The workflow currently runs on [Claude Code](https://code.claude.com/docs/en/overview)
-only. Making it independent of the AI tool and model, starting with Gemini
-CLI, is tracked in
-[#905](https://github.com/polarsquad/krops/issues/905).
+only; see [Known limitations](#known-limitations).
 
 Its first run on a real issue took
 [#879](https://github.com/polarsquad/krops/issues/879) to
@@ -121,7 +119,8 @@ Notes on individual steps:
   you can choose to post the reproduction report, the plan and the last
   review reports as one PR comment (`pr-comment.md`). Raw logs and patches are never posted, because krops is
   public.
-- **CI**: the workflow does not push fixes after the PR is open.
+- **CI**: the workflow does not push fixes after the PR is open; see
+  [Known limitations](#known-limitations).
 
 ### Agents
 
@@ -213,23 +212,8 @@ the six subagents and says why; other sessions are not affected.
 
 `.claude/hooks/parse-call.jq` splits a Bash call into the commands it runs,
 also inside `$(...)`, `sh -c`, `xargs`, `mise x --` and similar, and the hook
-checks each one. It is a seatbelt, not a sandbox: programs it has no rule for
-are allowed, and a determined agent could get around it, for example through
-an interpreter, so the human gates remain the main control. In particular, the path rules cover only the
-edit tools. Through Bash, an agent can still write wherever your user can,
-for example with `sed -i` or a redirect, including into the main checkout or
-the hook itself. Review the whole diff at the push gate, `.claude/` included.
-A `Grep` over a directory that contains `.env` or `age.agekey` is not blocked
-either; only a path or glob that names them is. The same goes for a recursive
-search in Bash: `grep -r KEY .` in a directory with a `.env` file prints
-matching lines from it, while `rg` skips hidden and git-ignored files unless told
-otherwise. The hook also cannot stop a program from printing its own
-environment. That holds the `.env` values when mise loaded them, for example in
-`cargo test` under `mise x`, in a tool started through a mise shim, or when
-Claude Code was started from a shell with mise activated in a checkout that has
-a `.env` file. The hook also blocks some
-harmless commands, such as `ls .env` or a search for the text `sops/age`, and
-any command whose quoting it cannot parse.
+checks each one. It is a seatbelt, not a sandbox; see
+[Known limitations](#known-limitations).
 
 Its cases are tested by `.claude/hooks/test-guard-bash.sh`.
 
@@ -297,6 +281,17 @@ When you change an agent, the skill, the hook or the lifecycle wrapper:
    each verdict in the results table in
    `.claude/skills/issue-to-pr/evals/cases.md`.
 3. Update this page in the same pull request.
+
+## Known limitations
+
+- The guard hook matches command text, so it is a seatbelt and not a sandbox:
+  [guard hook matches command text](./known-issues.md#the-guard-hook-matches-command-text-so-it-is-a-seatbelt-and-not-a-sandbox).
+- The guard hook blocks some harmless commands:
+  [guard hook blocks harmless commands](./known-issues.md#the-guard-hook-blocks-some-harmless-commands).
+- The workflow runs on Claude Code only:
+  [Claude Code only](./known-issues.md#the-agentic-workflow-runs-on-claude-code-only).
+- The workflow does not push fixes once the PR is open:
+  [no fix pushes](./known-issues.md#the-workflow-does-not-push-fixes-once-the-pr-is-open).
 
 ## See also
 

@@ -140,12 +140,14 @@ class RenovateResult:
                 print(f"  - {diagnostic}", file=stream)
 
 
-def run_renovate(fixture_files, transform=None, repo_root=REPO_ROOT):
+def run_renovate(fixture_files, transform=None, repo_root=REPO_ROOT, managers="custom.regex"):
     """Run Renovate over a fixture of repo files and parse the event stream.
 
     fixture_files: iterable of repo-relative paths to copy into the fixture.
     transform: optional callable (relative_path, text) -> text applied to each
         copied file (e.g. stripping digests to test pin proposals).
+    managers: the RENOVATE_ENABLED_MANAGERS value; the default covers only the
+        custom regex managers, so a native manager must be named here.
     Returns a RenovateResult with deps_by_file populated for every fixture
         file (empty list when Renovate extracted nothing from it).
     """
@@ -156,7 +158,7 @@ def run_renovate(fixture_files, transform=None, repo_root=REPO_ROOT):
         {
             "LOG_FORMAT": "json",
             "LOG_LEVEL": "debug",
-            "RENOVATE_ENABLED_MANAGERS": "custom.regex",
+            "RENOVATE_ENABLED_MANAGERS": managers,
             "RENOVATE_INCLUDE_PATHS": json.dumps(fixture_files),
         }
     )
@@ -260,6 +262,7 @@ for (const dependency of dependencies) {
     const result = await applyPackageRules({ ...separate, ...dependency, packageRules });
     results.push({
         groupName: result.groupName ?? null,
+        allowedVersions: result.allowedVersions ?? null,
         extractVersion: result.extractVersion ?? null,
         minimumReleaseAge: result.minimumReleaseAge ?? null,
         ...Object.fromEntries(separateKeys.map((key) => [key, result[key] ?? null])),

@@ -160,6 +160,11 @@ jobs:
 
       - name: Verify Kubernetes version pins share one group
         run: python3 tests/test-renovate-kubernetes-version-grouping.py
+
+      - name: Verify the native mise manager covers the mise pins (#977)
+        env:
+          RENOVATE_GITHUB_COM_TOKEN: ${{ github.token }}
+        run: python3 tests/test-renovate-mise-managers.py
       - name: Verify the cluster-api group's boundaries
         run: python3 tests/test-renovate-cluster-api-grouping.py
 

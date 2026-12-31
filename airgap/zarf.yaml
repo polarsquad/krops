@@ -66,6 +66,7 @@ components:
       - name: flux-operator
         namespace: flux-system
         url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator
+        # renovate: datasource=docker depName=ghcr.io/controlplaneio-fluxcd/charts/flux-operator
         version: 0.66.0
         valuesFiles:
           - values/flux-operator.yaml

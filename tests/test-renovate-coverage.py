@@ -72,6 +72,22 @@ EXPECTED = {
     "airgap/zarf.yaml": {
         "kubernetes-sigs/cluster-api",
         "kubernetes-sigs/cluster-api-addon-provider-helm",
+        "ghcr.io/controlplaneio-fluxcd/charts/flux-operator",
+    },
+    "airgap/manifests/flux-instance.yaml": {
+        "ghcr.io/fluxcd/source-controller",
+        "ghcr.io/fluxcd/kustomize-controller",
+        "ghcr.io/fluxcd/helm-controller",
+        "ghcr.io/fluxcd/notification-controller",
+    },
+    "airgap/values/flux-operator.yaml": {
+        "ghcr.io/controlplaneio-fluxcd/flux-operator",
+    },
+    "airgap/values/cert-manager.yaml": {
+        "quay.io/jetstack/cert-manager-controller",
+        "quay.io/jetstack/cert-manager-cainjector",
+        "quay.io/jetstack/cert-manager-webhook",
+        "quay.io/jetstack/cert-manager-startupapicheck",
     },
 }
 

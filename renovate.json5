@@ -29,8 +29,7 @@
   "ignorePaths": [
     "airgap/rendered/**",
     "airgap/archives/**",
-    "airgap/sbom/**",
-    "airgap/manifests/**"
+    "airgap/sbom/**"
   ],
   "flux": {
     "managerFilePatterns": ["/(^|/)(mgmt|workload)/.+\\.ya?ml$/"]
@@ -568,6 +567,36 @@
     // no public registry datasource. Tracked in issue #74 as manual updates.
     // The locally built localhost:5001/krops-airgap:latest artifact is
     // extracted but intentionally disabled by the scoped packageRule below.
+    {
+      "customType": "regex",
+      "description": "airgap FluxInstance controller image patches",
+      "managerFilePatterns": ["/(^|/)airgap/manifests/flux-instance\\.yaml$/"],
+      "matchStrings": ["value: (?<depName>ghcr\\.io/fluxcd/[a-z-]+):(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker",
+      "autoReplaceStringTemplate": "value: {{{depName}}}:{{{newValue}}}@{{#if newDigest}}{{{newDigest}}}{{else}}{{{currentDigest}}}{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "airgap chart values that pin an image tag and digest",
+      "managerFilePatterns": ["/(^|/)airgap/values/.+\\.yaml$/"],
+      "matchStrings": ["# renovate: datasource=(?<datasource>docker) depName=(?<depName>\\S+)\\n\\s+tag: (?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "airgap chart values that pin an image by digest only",
+      "managerFilePatterns": ["/(^|/)airgap/values/.+\\.yaml$/"],
+      "matchStrings": ["# renovate: datasource=(?<datasource>docker) depName=(?<depName>\\S+) currentValue=(?<currentValue>\\S+)\\n\\s+digest: (?<currentDigest>sha256:[a-f0-9]{64})"],
+      "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "zarf.yaml flux-operator chart pin (no v prefix)",
+      "managerFilePatterns": ["/(^|/)airgap/zarf\\.yaml$/"],
+      "matchStrings": ["# renovate: datasource=(?<datasource>docker) depName=(?<depName>\\S+/charts/\\S+)\\n\\s+version: (?<currentValue>[0-9][^\\s]*)"],
+      "versioningTemplate": "semver"
+    },
     // ── end customManagers ────────────────────────────────────────────────
   ],
   "packageRules": [
@@ -707,7 +736,7 @@
         "quay.io/jetstack/cert-manager-webhook",
         "quay.io/jetstack/cert-manager-startupapicheck"
       ],
-      "matchFileNames": ["airgap/images.txt", "airgap/zarf.yaml"],
+      "matchFileNames": ["airgap/images.txt", "airgap/zarf.yaml", "airgap/values/cert-manager.yaml"],
       "groupName": "platform-charts"
     },
     {

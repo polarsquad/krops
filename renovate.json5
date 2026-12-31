@@ -699,6 +699,31 @@
       "groupName": "kubernetes-version"
     },
     {
+      // kubeadm decides these versions for the pinned kindest/node release.
+      // Someone runs airgap/tests/test-airgap-kubeadm-images.py --fix when
+      // kindest/node changes (issue #982).
+      "description": "kubeadm decides these versions: regenerate with test-airgap-kubeadm-images.py --fix",
+      "matchDepNames": [
+        "registry.k8s.io/kube-apiserver",
+        "registry.k8s.io/kube-controller-manager",
+        "registry.k8s.io/kube-proxy",
+        "registry.k8s.io/kube-scheduler",
+        "registry.k8s.io/coredns/coredns",
+        "registry.k8s.io/etcd",
+        "registry.k8s.io/pause"
+      ],
+      // Version updates only. Without this line the digest pins stop too, and
+      // test-renovate-digest-pinning.py fails.
+      "matchUpdateTypes": ["major", "minor", "patch"],
+      "enabled": false
+    },
+    {
+      "description": "Talos 1.14 supports Kubernetes up to 1.37: raise together with the Talos version",
+      "matchDepNames": ["kubernetes/kubernetes"],
+      "matchFileNames": ["mgmt/local-talos/clusters/management/cluster.yaml"],
+      "allowedVersions": "<1.38"
+    },
+    {
       "description": "Group cert-manager's images.txt/zarf.yaml image tags with its Helm chart pin. See docs/dependencies.md#managed-surfaces for what this covers and why.",
       "matchDatasources": ["docker"],
       "matchPackageNames": [

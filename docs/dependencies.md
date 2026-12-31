@@ -275,10 +275,12 @@ local build documented in `scripts/toolbox-run.sh`'s header.
    happens.
 3. For toolbox inputs, also require the `bootstrap-rs` workflow's Rust checks
    and container build/smoke job.
-4. For a `kubernetes-version` PR, re-harvest the images kubeadm deploys for
-   the new release (`crictl images` on a node) and reconcile the
-   `airgap/images.txt` component tags (`etcd`, `coredns/coredns`, `pause`)
-   with them before merging.
+4. For a `kubernetes-version` PR, the seven images that kubeadm chooses
+   (the four `kube-*` images, CoreDNS, etcd and pause) do not move with
+   Renovate. When the PR bumps `kindest/node`, run `python3
+   airgap/tests/test-airgap-kubeadm-images.py --fix` and commit what it
+   writes to `airgap/images.txt`. The test checks those pins against the new
+   `kindest/node`'s kubeadm binary and the registry before merging.
 5. For a cluster-api group PR that bumps a provider version: mirror the new
    `capd-manager` tag to `ghcr.io/polarsquad/krops-mirror-capd-manager`
    before merging. The lockstep test

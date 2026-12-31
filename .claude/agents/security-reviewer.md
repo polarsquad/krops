@@ -52,8 +52,11 @@ and scripts)**
   secrets or write tokens.
 - No `${{ github.event.* }}` or other attacker-controlled values interpolated
   straight into `run:`; they go through `env:`.
-- `permissions:` is explicit and minimal; third-party actions are pinned to a
-  full commit SHA.
+- `permissions:` is explicit and minimal.
+- Actions follow the pinning policy in `docs/dependencies.md`: an exact version
+  tag that Renovate updates. Flag a floating ref (`@main`, `@v7`) and a new
+  action that Renovate does not cover. A version tag instead of a commit SHA is
+  not a finding.
 
 **Supply chain (`bootstrap-rs/Dockerfile`, `airgap/`, `renovate.json5`,
 `mise*.toml`, image references)**

@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: capd-manager-mirror
+
+# Runners with restricted network access pull capd-manager from
+# ghcr.io/polarsquad/krops-mirror-capd-manager (#842). This workflow copies
+# each stable upstream version from the pinned Cluster API minor onwards
+# every Monday before Renovate runs, so the next cluster-api PR finds its
+# digest already in the mirror (#987). It never deletes a mirror tag.
+
+"on":
+  schedule:
+    # 04:00 EET / 05:00 EEST on Monday, before Renovate's 06:00 run.
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capd-manager-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Mirror new capd-manager tags
+    runs-on: ubuntu-latest
+    if: github.repository_owner == 'polarsquad'
+    permissions:
+      contents: read
+      packages: write
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Install skopeo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+
+      - name: Log in to ghcr.io
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Copy missing stable versions from the pinned minor onwards
+        run: |
+          set -euo pipefail
+          pin=$(sed -n 's/^  version: "v\([0-9]*\.[0-9]*\)\..*"/\1/p' mgmt/local-host/capi-providers/capi-system/providers.yaml | head -1)
+          if [ -z "$pin" ]; then
+            echo "::error::could not read the Cluster API minor version from providers.yaml"
+            exit 1
+          fi
+          echo "pinned Cluster API minor: $pin"
+          python3 - "$pin" <<'PY'
+          import json
+          import re
+          import subprocess
+          import sys
+
+          pinned = tuple(int(part) for part in sys.argv[1].split("."))
+          upstream_ref = "docker://gcr.io/k8s-staging-cluster-api/capd-manager"
+          mirror_ref = "docker://ghcr.io/polarsquad/krops-mirror-capd-manager"
+
+
+          def tags(ref):
+              out = subprocess.check_output(["skopeo", "list-tags", ref], text=True)
+              return set(json.loads(out)["Tags"])
+
+
+          upstream = tags(upstream_ref)
+          mirror = tags(mirror_ref)
+          missing = []
+          for tag in sorted(upstream):
+              match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", tag)
+              if not match:
+                  continue
+              minor = (int(match.group(1)), int(match.group(2)))
+              if minor < pinned or tag in mirror:
+                  continue
+              missing.append(tag)
+          for tag in missing:
+              print(f"copying {tag}")
+              subprocess.run(
+                  [
+                      "skopeo", "copy", "--all", "--preserve-digests",
+                      f"{upstream_ref}:{tag}",
+                      f"{mirror_ref}:{tag}",
+                  ],
+                  check=True,
+              )
+          print(f"copied {len(missing)} tag(s)")
+          PY

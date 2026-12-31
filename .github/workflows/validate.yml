@@ -63,6 +63,9 @@ jobs:
       - name: Verify staged update rejection and offline rollback (#369)
         run: python3 airgap/tests/test-airgap-update-rollback.py
 
+      - name: Verify SBOM evidence location with non-default TMPDIR (#137)
+        run: python3 airgap/tests/test-airgap-sbom-evidence.py
+
       - name: Verify aws-orphan-report workflow (#380)
         run: python3 tests/test-aws-orphan-report-workflow.py
       - name: Verify main runs are never cancelled by concurrency (#877)
@@ -297,6 +300,27 @@ jobs:
 
       - name: aws-e2e-virtualized failure diagnostics (#815)
         run: python3 tests/test-aws-e2e-virtualized-diagnostics.py
+
+      - name: Teardown environment guards (#879, #941)
+        run: |
+          python3 tests/test-teardown-sh-announces-environment.py
+          python3 tests/test-teardown-sh-requires-environment.py
+          python3 tests/test-teardown-sh-refuses-capd-world.py
+          python3 tests/test-teardown-sh-refuses-non-aws-world.py
+
+      - name: Toolbox release and mise-drift workflow wiring (#545, #639)
+        run: |
+          uv sync --locked
+          uv run python tests/test-toolbox-release-workflow.py
+          uv run python tests/test-toolbox-mise-drift-workflow.py
+
+      - name: flux-apps ResourceSet delivery without CRS
+        run: |
+          uv sync --locked
+          uv run python tests/test-flux-apps-resourceset.py
+
+      - name: Every test file runs in a workflow (#995)
+        run: python3 tests/test-workflow-test-coverage.py
 
   python-lint:
     name: Lint Python (ruff)

@@ -386,7 +386,7 @@ for (const manager of customManagers.filter((m) => m.customType === 'regex')) {
             const upgrade = { ...config, ...extracted, ...dep, packageFile, depIndex };
             delete upgrade.deps;
             if (dep.currentValue && /\d/.test(dep.currentValue)) upgrade.newValue = bumpValue(dep.currentValue);
-            if (dep.currentDigest) upgrade.newDigest = bumpDigest(dep.currentDigest);
+            if (dep.currentDigest) upgrade.newDigest = dep.datasource === 'docker' && !dep.currentDigest.startsWith('sha256:') ? bumpDigest(`sha256:${dep.currentDigest}`) : bumpDigest(dep.currentDigest);
             const record = { manager: manager.description, packageFile, replaceString: dep.replaceString };
             if (!upgrade.newValue && !upgrade.newDigest) continue;
             let swap = dep.replaceString;

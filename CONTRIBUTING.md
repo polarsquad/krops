@@ -257,6 +257,13 @@ follows every rule on this page. See
   as the final commit message before merging. For Renovate PRs, clear the
   prefilled commit body, because the description contains full upstream
   release notes.
+- The `merge-to-main` ruleset requires five checks before a merge: `Build
+  kustomize overlays`, `Lint Python (ruff)`, `Lint YAML`, `Rendered Flux
+  diff` and `Zarf mise asset pin`. `Air-gap image digest pins` stays
+  advisory for now, because it needs live registries and an upstream outage
+  would block every merge (#994). The require-branches-up-to-date rule
+  stays off, because Renovate only rebases on conflict. The required check
+  names must match the job names exactly.
 
 ## Testing against real infrastructure
 

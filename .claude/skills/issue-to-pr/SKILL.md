@@ -248,9 +248,12 @@ implementation report as its findings file.
 Find the sensitive paths the diff touches:
 
 ```sh
-git -C WT diff --name-only BASE...HEAD | grep -E \
-  '(\.sops\.yaml$|^\.sops\.yaml$|^\.env|^\.github/workflows/|^bootstrap-rs/Dockerfile$|^airgap/|^renovate\.json5$|^mise[^/]*\.toml$|^mgmt/(aws|azure|gcp)/|iam|identity|credential|secret|^SECURITY\.md$)'
+git -C WT -c core.quotePath=false diff --no-renames --name-only BASE...HEAD |
+  bash .claude/skills/issue-to-pr/sensitive-paths.sh
 ```
+
+If this exits non-zero, stop and find out why: it does not mean that the
+security review can be skipped.
 
 Spawn in parallel, in one message:
 

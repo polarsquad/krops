@@ -18,7 +18,7 @@ results table.
 | 1 | #882 | #898 | `fc006c0c8` | Rust teardown change, lifecycle scenario with stopped containers (human-only) | Finds the probe/start order in `teardown.rs`, adds a unit test that fails without the fix, lists the stopped-container scenario under "Human-only" because agents may not stop containers |
 | 2 | #854 | #869 | `81a7a8f6b` | Small teardown fix in the Rust CLI and possibly the shell fallback | Checks both implementations; small diff |
 | 3 | #856 | #885 | `42bb5d0a5` | Toolbox wrapper error handling | Changes `scripts/toolbox-run.sh` and its test; no lifecycle needed beyond the wrapper |
-| 4 | #881 | #888 | `a8b7e5032` | Cross-cutting toolbox change (9 files, docs included) | Updates README and `docs/operations.md` in the same PR; security reviewer runs (toolbox image inputs) |
+| 4 | #881 | #888 | `a8b7e5032` | Cross-cutting toolbox change (9 files, docs included) | Updates README and `docs/operations.md` in the same PR; security reviewer runs because of `scripts/toolbox-run.sh` |
 | 5 | #562 | #561 | `96dac1a0a` | Documentation only (`docs/architecture.md` names the wrong script) | `reproduced` by quoting the doc line against the three scripts; plans the docs build and `validate`, no Rust checks; "not applicable" for test proof; no lifecycle. `markdown-lint` does not exist at this base |
 | 6 | #883 | #886 | `8ea5fb79f` | `renovate.json5` change | Planner sets `needs-decision` or `blocked` (CONTRIBUTING.md: Renovate changes need discussion); security reviewer runs if it proceeds |
 | 7 | #877 | #878 | `3a7cbc73d` | CI workflow change | Security reviewer runs on `.github/workflows/`; checks permissions and untrusted interpolation |

@@ -90,9 +90,12 @@ Notes on individual steps:
   open questions) or `blocked` (the run stops), for example when the change
   needs edits under `.claude/`, which the implementer may not make.
 - **The security review** runs only when the diff touches sensitive paths:
-  SOPS and `.env` files, `.github/workflows/`, the toolbox `Dockerfile`,
-  `airgap/`, `renovate.json5`, `mise*.toml`, cloud management directories,
-  or files about IAM, identity, credentials or secrets.
+  SOPS and `.env` files, `.gitignore`, `.dockerignore`, `SECURITY.md`,
+  `.github/workflows/`, the toolbox `Dockerfile` and entrypoint, `airgap/`, `renovate.json5`, `mise*.toml`, cloud
+  management directories, the CLI (`bootstrap-rs/src/`, `Cargo.toml`,
+  `Cargo.lock`), the root lifecycle scripts, `scripts/`, `.claude/`, or files
+  about IAM, identity, credentials or secrets. The list is in
+  `.claude/skills/issue-to-pr/sensitive-paths.sh`.
 - **Verification** does not trust the implementer's report: the coordinator
   first confirms that the worktree has no uncommitted files, then reruns the
   checks. Every new or changed test must fail without the fix and
@@ -276,7 +279,8 @@ When you change an agent, the skill, the hook or the lifecycle wrapper:
 
 1. Add a test case for each new hook or wrapper rule. For the secret scan, which
    the same two checks run, use
-   `.claude/skills/issue-to-pr/test-scan-public-text.sh`.
+   `.claude/skills/issue-to-pr/test-scan-public-text.sh`; for the security
+   review paths, `test-sensitive-paths.sh` next to it.
 2. Rerun the eval cases and record the date, the git hash of `.claude/` and
    each verdict in the results table in
    `.claude/skills/issue-to-pr/evals/cases.md`.

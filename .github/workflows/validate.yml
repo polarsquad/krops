@@ -238,6 +238,9 @@ jobs:
       - name: Agentic workflow secret scan cases (#906)
         run: bash .claude/skills/issue-to-pr/test-scan-public-text.sh
 
+      - name: Agentic workflow security review paths (#953)
+        run: bash .claude/skills/issue-to-pr/test-sensitive-paths.sh
+
       - name: shell lifecycle scopes MISE_ENV=aws to the aws child (#504)
         run: python3 tests/test-shell-aws-mise-env.py
 

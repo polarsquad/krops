@@ -75,7 +75,9 @@ Renovate discovers and updates versions in:
   `kubernetes-sigs/cluster-api` repo for version lookup.
 - `.github/workflows/`: GitHub Actions references, the digest-pinned `registry`
   service images, and the Renovate CLI pin used by the digest and managed-pin
-  coverage tests.
+  coverage tests. Actions are pinned to an exact version tag
+  (`actions/checkout@vX.Y.Z`), not to a floating ref (`@main`, `@v7`) or a
+  commit SHA.
 - `pivot.sh`: imperative cert-manager and CAPI Operator chart pins, retained
   and grouped with `bootstrap.toml` and the Git manifests until the native
   shell path retires.

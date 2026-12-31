@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Reviews a krops branch diff for security problems when it touches secrets, identity, CI workflows, the toolbox image, the air-gap supply chain or dependency discovery. Read-only. Used by the issue-to-pr skill alongside change-reviewer.
+description: Reviews a krops branch diff for security problems when it touches secrets, identity, CI workflows, the toolbox image, the air-gap supply chain, dependency discovery, lifecycle code or the agent setup. Read-only. Used by the issue-to-pr skill alongside change-reviewer.
 tools: Read, Write, Grep, Glob, Bash
 model: opus
 ---
@@ -39,7 +39,8 @@ and scripts)**
   repository's age recipients; `.sops.yaml` rules were not weakened.
 - Secrets never appear in command arguments, `set -x` output, logs, error
   messages or CI output (AGENTS.md rule 3).
-- `.env`, `age.agekey` and generated kubeconfigs stay gitignored.
+- `.env`, `age.agekey` and generated kubeconfigs stay gitignored, and
+  `.dockerignore` keeps `.env` and `age.agekey` out of the image build.
 
 **Cloud identity (`mgmt/*/` ACK/ASO/Config Connector, IAM, `docs/aws-iam.md`)**
 - No static cloud keys replacing workload identity or IRSA.
@@ -58,8 +59,9 @@ and scripts)**
   action that Renovate does not cover. A version tag instead of a commit SHA is
   not a finding.
 
-**Supply chain (`bootstrap-rs/Dockerfile`, `airgap/`, `renovate.json5`,
-`mise*.toml`, image references)**
+**Supply chain (`bootstrap-rs/Dockerfile`, `bootstrap-rs/toolbox-entrypoint.sh`,
+`bootstrap-rs/Cargo.*`, `airgap/`, `renovate.json5`, `mise*.toml`, image
+references)**
 - Images and downloads are pinned by digest or checksum where the repository's
   gates expect it; no new unpinned `latest`.
 - No `curl | sh`, unverified binary download or disabled signature or checksum
@@ -67,11 +69,15 @@ and scripts)**
 - Renovate changes do not auto-merge security-sensitive updates or widen
   sources without review.
 
-**Lifecycle safety (`bootstrap-rs/src/`, `bootstrap.sh`, `pivot.sh`,
-`teardown.sh`, `scripts/`)**
+**Lifecycle safety (`bootstrap-rs/src/`, `bootstrap.sh`, `bootstrap-common.sh`,
+`pivot.sh`, `teardown.sh`, `scripts/`)**
 - Destructive actions still verify context, environment and target before
   acting; failed queries are not treated as "absent" (#248).
 - New shell code quotes variables and does not `eval` external input.
+
+**Agent guardrails (`.claude/`)**
+- No agent gains a tool, command or writable path without a stated reason, and
+  no human gate, hook rule or untrusted-input rule is weakened.
 
 You may run read-only checks to confirm a finding (`rg`, `git log`,
 `sops filestatus <file>` to check encryption without decrypting). Never decrypt

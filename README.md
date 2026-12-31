@@ -211,6 +211,7 @@ deployment:
 
 ## Going deeper
 
+- [Start here](docs/start-here.md): the entry path into the documentation
 - [Architecture](docs/architecture.md): pillars, reconciliation order, and per-environment details
 - [Operations](docs/operations.md): toolbox usage, prerequisites, pivot recovery, and teardown
 - [Bootstrap CLI](docs/bootstrap-cli.md): the `krops-bootstrap` engine and configuration options

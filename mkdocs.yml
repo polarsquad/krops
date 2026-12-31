@@ -69,6 +69,7 @@ plugins:
   - search
 
 nav:
+  - Start here: start-here.md
   - Home: index.md
   - Architecture: architecture.md
   - Operations: operations.md

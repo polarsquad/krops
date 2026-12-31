@@ -144,7 +144,11 @@ rest.>
 acceptance criterion to the test or check that proves it.>
 
 ## Docs
-<Pages to update in the same PR, per AGENTS.md "Keeping docs current".>
+<Pages to update in the same PR, per AGENTS.md "Keeping docs current". If any,
+read `docs/documentation.md` first (if the base has it) and follow its page
+ownership, link and new-page rules. Name the `docs/known-issues.md` entries to
+add or update. Never plan to mark one fixed or remove it: list that under
+"Human-only", to do after the merge.>
 
 ## Verification
 - Agent-runnable: <exact commands from the AGENTS.md validation table for

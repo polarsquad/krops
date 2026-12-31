@@ -52,6 +52,9 @@ needed and why.
   the scope or a decision the human made, stop and report instead.
 - Match the style of the surrounding code and tests. Add the tests the plan
   lists. Update the docs the plan lists in the same commit.
+- Before you edit docs, read `docs/documentation.md` if it exists, and follow
+  it. Never mark a `docs/known-issues.md` entry fixed or remove it, even if the
+  plan says so: list it under "Not done" as a human step after the merge.
 - Run every "Agent-runnable" check in the plan. Fix failures your change
   caused. If a check fails on `BASE` too, or needs a tool that is not
   installed, record it; do not work around it.

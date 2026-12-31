@@ -306,6 +306,23 @@ run allow $I Bash "mise x -- python3 airgap/tests/test-airgap-image-digests.py -
 run allow $V Bash "mise x -- kubectl get pods -A"
 run deny  $V Bash "mise x -- kubectl delete pod x"
 run deny  $V Bash "mise x -- kubectl get secret x"
+# #979: other lifecycle scripts, branch overwrites, push forms, heredoc lookalikes
+for c in "airgap/scripts/offline-run.sh package.tar.zst" "airgap/scripts/build-package.sh" \
+  "airgap/scripts/update-package.sh apply package.tar.zst"; do
+  run deny $I Bash "$c"; run deny $P Bash "$c"; run deny $V Bash "$c"
+done
+for c in "git checkout -B x" "git checkout -qB x" "git switch -C x" "git switch --force-create x" \
+  "git lfs push origin" "git subtree push --prefix x o b" "sudo --user x git push" \
+  "xargs --max-args 1 git push" "function f { git push; }; f"; do
+  run deny $I Bash "$c"
+done
+run allow $I Bash "git checkout -b x"
+run allow $I Bash "xargs --max-args 1 git status"
+run allow $I Bash "rg '<<EOF' scripts"
+run allow $I Bash 'echo $((1<<N))'
+run allow $I Bash $'x=$((1<<3))\ngit status'
+run deny  $I Bash $'rg \'<<EOF\' scripts\ngit push'
+run deny  $I Bash $'x=$((1<<N))\ngit push'
 wait
 for f in "$OUT"/*; do grep -v '^ok$' "$f"; done
 pass=$(cat "$OUT"/* | grep -c '^ok$') fail=$((n - pass))

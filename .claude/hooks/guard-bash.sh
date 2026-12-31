@@ -184,6 +184,8 @@ check_git() {
   local msg="destructive git operations are not allowed"
   case "$sub" in
     push|send-pack) deny "git push happens only at gate 2, in the main session" ;;
+    lfs|subtree)
+      [ "${1-}" = push ] && deny "git push happens only at gate 2, in the main session" ;;
     reset) for x in "$@"; do case "$x" in --h*|--m|--me*) deny "$msg (git reset $x)" ;; esac; done ;;
     clean) [ "$dry" = 1 ] || deny "$msg (git clean without --dry-run)" ;;
     branch)
@@ -193,6 +195,11 @@ check_git() {
       if [ "$sub" != restore ]; then
         [ "$force" = 1 ] && deny "$msg (git $sub --force)"
         for x in "$@"; do case "$x" in --di*) deny "$msg (git $sub $x)" ;; esac; done
+        for x in "$@"; do
+          case "$sub $x" in
+            checkout\ -*B*|switch\ -*C*|switch\ --force-create*) deny "$msg (git $sub $x)" ;;
+          esac
+        done
       elif [ "$staged" = 1 ] && [ "$tree" = 0 ]; then return 0   # index only
       fi
       for x in "$@"; do
@@ -382,7 +389,7 @@ check() {
       case "$p1" in +*) p1="$p2" ;; esac
       in_list "$p1" run r && deny "cargo run starts krops-bootstrap; only lifecycle-verifier runs lifecycle commands, through local-lifecycle"
       in_list "$p1" publish yank owner login logout && deny "publishing crates is not allowed" ;;
-    toolbox-run.sh|bootstrap.sh|pivot.sh|teardown.sh|aws-e2e-virtualized.sh|stage-and-create-cluster.sh|krops-bootstrap)
+    toolbox-run.sh|bootstrap.sh|pivot.sh|teardown.sh|aws-e2e-virtualized.sh|stage-and-create-cluster.sh|offline-run.sh|build-package.sh|update-package.sh|krops-bootstrap)
       [ "$agent" = lifecycle-verifier ] || deny "only lifecycle-verifier runs lifecycle commands"
       deny "run lifecycle commands only as '/Users/.../krops/.claude/bin/local-lifecycle bootstrap local-host' or '... teardown <local-host|--no-profile>'" ;;
     local-lifecycle)

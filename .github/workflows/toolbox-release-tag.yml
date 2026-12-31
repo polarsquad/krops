@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: toolbox-release-tag
+
+# After the bootstrap-rs workflow succeeds for a push to main, tag the
+# tested commit with the version in bootstrap-rs/Cargo.toml when that tag
+# does not exist yet, and start toolbox-release on the tag (#988). A tag
+# pushed with GITHUB_TOKEN does not start another workflow, so this job
+# starts toolbox-release itself. A merge that does not change the version
+# releases nothing.
+
+"on":
+  workflow_run:
+    workflows: [bootstrap-rs]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toolbox-release-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Create the version tag and start the release
+    if: >
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    timeout-minutes: 5
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          sparse-checkout: bootstrap-rs/Cargo.toml
+
+      - name: Tag a new version and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' bootstrap-rs/Cargo.toml | head -1)
+          if [ -z "$version" ]; then
+            echo "::error::could not read the version from bootstrap-rs/Cargo.toml"
+            exit 1
+          fi
+          tag="v${version}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+            echo "tag ${tag} already exists; nothing to release"
+            exit 0
+          fi
+          echo "creating tag ${tag} on ${SHA}"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/${tag}" -f sha="${SHA}" >/dev/null
+          gh workflow run toolbox-release.yml --repo "${GITHUB_REPOSITORY}" \
+            --ref "${tag}" -f version="${version}"

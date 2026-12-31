@@ -319,13 +319,21 @@ update the matching entry in `bootstrap-rs/Cargo.lock` in the same commit
 lock must ship together, or the tag's `--locked` builds fail (the first
 `v0.3.0` tag had to be re-pointed for exactly this).
 
-**Trigger.** Tag creation stays manual; the workflow consumes an existing
-tag:
+**Trigger.** When a version bump merges to `main`, the `toolbox-release-tag`
+workflow reads the version from `bootstrap-rs/Cargo.toml` after the
+`bootstrap-rs` workflow succeeds. If the tag `vX.Y.Z` does not exist yet, it
+creates the tag on the tested commit and starts `toolbox-release` on the tag.
+A merge that does not change the version releases nothing, and neither does
+a pull request.
+
+You can still make the tag by hand:
 
 ```sh
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
+
+A tag push starts `toolbox-release` and signs with the tag identity.
 
 A failed or incomplete release is re-fired with `workflow_dispatch` on the
 ref that carries the fix, without moving the tag (see
@@ -391,19 +399,19 @@ cosign verify \
 
 A failed or incomplete release cannot be re-fired by pushing the tag
 again (the tag already exists), so the workflow also accepts
-`workflow_dispatch` with an explicit version:
+`workflow_dispatch` with an explicit version. Start the retry on the tag,
+so the run signs with the tag identity that `SECURITY.md` accepts:
 
 ```sh
-gh workflow run toolbox-release.yml --repo polarsquad/krops --ref main -f version=X.Y.Z
+gh workflow run toolbox-release.yml --repo polarsquad/krops --ref vX.Y.Z -f version=X.Y.Z
 ```
 
-The run builds the dispatched ref, so a fix that landed in a new commit
-is picked up by dispatching on the branch that carries it. The dispatch
-version must still match `bootstrap-rs/Cargo.toml` (the same gate as the
-tag path), and a stable version publishes the same tag set as a tag push
-(`X.Y.Z`, `X.Y`, `latest`). A retry re-publishes the same tags, so
-`X.Y.Z` moves to the new build's digest; pull by digest if you need the
-original image.
+A dispatch on a branch such as `main` builds the branch tip and certifies
+`@refs/heads/main`, not the tag identity. The dispatch version must still
+match `bootstrap-rs/Cargo.toml` (the same gate as the tag path), and a
+stable version publishes the same tag set as a tag push (`X.Y.Z`, `X.Y`,
+`latest`). A retry re-publishes the same tags, so `X.Y.Z` moves to the new
+build's digest; pull by digest if you need the original image.
 
 ### E2E AWS account
 

@@ -96,9 +96,19 @@ run allow lifecycle-verifier Bash  "cd $WT && $LL teardown --no-profile > /r/s1.
 run allow lifecycle-verifier Bash  "kind get clusters; podman ps -a --format '{{.Names}}'"
 run allow lifecycle-verifier Bash  "podman exec local-management-x kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw /readyz"
 run allow lifecycle-verifier Bash  "cd $WT && kubectl --kubeconfig .kube/krops-mgmt.yaml get clusters -A"
+# management cluster checks run inside the control-plane container
+run allow lifecycle-verifier Bash  "CP=\$(podman ps --format '{{.Names}}' | grep -E '^local-management-[a-z0-9]+-[a-z0-9]+\$' | head -1); podman exec \"\$CP\" kubectl --kubeconfig /etc/kubernetes/admin.conf get clusters.cluster.x-k8s.io -A"
+run deny  lifecycle-verifier Bash  "CP=\$(podman ps --format '{{.Names}}' | head -1); podman exec \"\$CP\" kubectl --kubeconfig /etc/kubernetes/admin.conf delete clusters.cluster.x-k8s.io local-workload"
+run deny  lifecycle-verifier Bash  "kubectl config set-cluster local-management --server=https://127.0.0.1:6443 --kubeconfig /Users/someone/repos/krops/.claude/issue-runs/879/lifecycle/krops-mgmt.host.yaml"
+run allow lifecycle-verifier Bash  "cd $WT && nohup sh -c \"TOOLBOX_IMAGE=krops-toolbox:issue-879 LOCAL_LIFECYCLE_PIDFILE=/r/bootstrap.pid $LL bootstrap local-host; echo exit=\\\$?\" > /r/bootstrap.log 2>&1 &"
+run allow lifecycle-verifier Bash  "podman ps --filter ancestor=krops-toolbox:issue-879"
 run allow lifecycle-verifier Bash  "kill \$(cat /r/bootstrap.pid)"
 run deny  lifecycle-verifier Bash  "cd $WT && scripts/toolbox-run.sh bootstrap local-host"
 run deny  lifecycle-verifier Bash  "$LL bootstrap aws"
+# --no-profile is teardown-only: bootstrap without a profile defaults to aws
+run deny  lifecycle-verifier Bash  "cd $WT && $LL bootstrap --no-profile > /r/s1.log 2>&1; echo exit=\$?"
+run deny  lifecycle-verifier Bash  "cd $WT && nohup sh -c '$LL bootstrap --no-profile; echo \"exit=\$?\"' > /r/b.log 2>&1 &"
+run allow lifecycle-verifier Bash  "cd $WT && TOOLBOX_IMAGE=krops-toolbox:issue-879 $LL teardown local-host > /r/t.log 2>&1"
 run deny  lifecycle-verifier Bash  "$LL teardown local-host; $LL bootstrap gcp"
 run deny  lifecycle-verifier Bash  "kind delete cluster --name mgmt"
 run deny  lifecycle-verifier Bash  "podman rm -f krops-registry"
@@ -272,6 +282,30 @@ run allow $V Bash "docker buildx build ."
 run allow $V Bash "helm list | grep create"
 run allow $V Bash "\$ENGINE ps -a"
 run allow $V Bash "podman --log-level=error ps -a"
+# a build may not publish or export the image
+for b in "docker build" "docker buildx build" "docker image build" "podman build" "podman image build" "\$ENGINE build"; do
+  for o in --push --push=true "-o type=registry" -otype=registry "-qo type=registry" "--output type=image,push=true" --output=type=registry \
+    "--cache-to type=registry,ref=x" --cache-to=type=registry,ref=x; do
+    run deny $V Bash "$b -f bootstrap-rs/Dockerfile -t ghcr.io/x/y $o ."
+  done
+  run allow $V Bash "$b -q --load -f bootstrap-rs/Dockerfile -t krops-toolbox:issue-879 ."
+done
+run deny  $V Bash "docker buildx bake --push"
+run deny  $V Bash "podman push krops-toolbox:issue-879 ghcr.io/x/y"
+# mise x puts the values in .env in the program's environment (#978)
+for c in "mise x -- env" "mise x -- printenv NAME" "mise x -- sh -c 'echo \"\$NAME\"'" "mise exec node@24 -- printenv" \
+  "mise -C $WT -q x -- env" "mise x -- env cargo test" "mise x -c 'echo \$NAME'" "mise x --command=env" "mise x" "echo env | mise x" \
+  "mise x -- jq -n env" "mise x -- node -p process.env" "mise x -- python3 -c 'import os; print(os.environ)'" "mise x -- uv run python -c x" \
+  "mise x -- python3 tests/../x.py" "mise x -- ./cargo test" "X=env; mise x -- \$X" "sh -c 'mise x -- env'" "echo NAME | xargs mise x -- printenv"; do
+  run deny $I Bash "$c"
+done
+run allow $I Bash "cd $WT/bootstrap-rs && mise x -- cargo test --locked"
+run allow $I Bash "mise exec node@24 -- cargo test --locked -- --nocapture"
+run allow $I Bash "mise x node@24 -- python3 tests/test-renovate-coverage.py"
+run allow $I Bash "mise x -- python3 airgap/tests/test-airgap-image-digests.py --all"
+run allow $V Bash "mise x -- kubectl get pods -A"
+run deny  $V Bash "mise x -- kubectl delete pod x"
+run deny  $V Bash "mise x -- kubectl get secret x"
 wait
 for f in "$OUT"/*; do grep -v '^ok$' "$f"; done
 pass=$(cat "$OUT"/* | grep -c '^ok$') fail=$((n - pass))

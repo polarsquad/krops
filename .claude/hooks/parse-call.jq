@@ -123,10 +123,8 @@ def script($env; $depth): def simple($pipe; $d):
       elif $n == "mise" then
         ($r | drop_opts("\\A(-C|--cd|-E|--env|-j|--jobs|-P|--profile)\\z")) as $m
         | if ($m[0] // "" | test("\\A(x|exec)\\z")) then
-            ($m | index("--")) as $i | ($m | index("-c") // index("--command")) as $c
-            | if $i then $m[$i + 1:] | simple($pipe; $d + 1)
-              elif $c then $m[$c + 1] // "" | script($env; $d + 1)
-              else [$pipe, "mise", "x"] end
+            ($m | index("--")) as $i | (if $i then $m[$i + 1:] else [] end) as $p
+            | ([$pipe, "mise", "x"] + $p), ($p | simple($pipe; $d + 1))
           else [$pipe, "mise"] + $m end
       elif $n | test("\\A(docker|podman)\\z") then
         ([$pipe, $n] + $r),

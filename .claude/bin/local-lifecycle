@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# local-lifecycle – the only way the lifecycle-verifier agent may run the
+# krops toolbox. It allows the local-host environment only, keeps credentials
+# away from the toolbox, refuses to run from the main checkout, and touches
+# only a local-host world that this worktree created.
+#
+# Usage, from inside an issue-to-pr worktree:
+#   .claude/bin/local-lifecycle bootstrap local-host
+#   .claude/bin/local-lifecycle teardown local-host
+#   .claude/bin/local-lifecycle teardown --no-profile   # scenario: profile resolution
+#
+# --no-profile runs teardown with no environment argument and KROPS_PROFILE
+# unset, for scenarios that test the CLI's profile resolution (#879). It is
+# allowed for teardown only: bootstrap without a profile defaults to aws
+# (bootstrap.toml), which would provision billed EKS clusters. Teardown
+# without a profile refuses to run since #904. On an older base (every eval
+# case so far) it defaults to aws too, and only the credential stripping below
+# keeps it away from AWS, so do not use it there.
+#
+# Container and cluster names are fixed per machine, so a second bootstrap or
+# a stray teardown would destroy an existing local-host world:
+# - bootstrap is refused while any world exists, running or stopped;
+# - teardown, in both forms, is refused while a world exists that this
+#   worktree did not create. Without a world there is nothing to protect;
+# - both are refused while any krops toolbox container runs: it may be another
+#   bootstrap that has created nothing yet, or an earlier run of our own.
+# The marker that records "this worktree created it" lives in the worktree's
+# private git directory: git status does not show it, and it goes away with the
+# worktree. It is written before the bootstrap starts, so a failed or killed
+# bootstrap can be torn down, and removed once a run ends with no world left.
+#
+# What remains: another bootstrap that starts at any point after our check, or
+# one that runs outside a toolbox container and has created nothing yet. If its
+# toolbox still runs when ours ends, the marker is dropped and nothing is torn
+# down. If it ended before ours, or never used a toolbox, it goes unseen: its
+# world counts as ours, and our teardown may delete it. The same goes for a
+# marker without IDs, left by a run that was killed before it recorded any: a
+# world that someone creates later counts as ours.
+#
+# LOCAL_LIFECYCLE_PIDFILE=<path> receives the process ID of the run. From there
+# to the container engine client everything is an exec, so a TERM to that ID
+# reaches `docker run`/`podman run`, which passes it on to the toolbox. This
+# script stays around to update the marker, so killing it, or the PID a caller
+# gets from `$!`, leaves the run going.
+set -euo pipefail
+
+die() { echo "local-lifecycle: $*" >&2; exit 2; }
+
+USAGE="usage: local-lifecycle bootstrap local-host | teardown <local-host|--no-profile>"
+[ $# -eq 2 ] || die "$USAGE"
+VERB="$1" TARGET="$2"
+case "$VERB $TARGET" in
+  "bootstrap local-host"|"teardown local-host"|"teardown --no-profile") ;;
+  "bootstrap --no-profile") die "--no-profile is for teardown only: bootstrap without a profile defaults to aws" ;;
+  *) die "only local-host is allowed, not '$VERB $TARGET'; $USAGE" ;;
+esac
+
+# physical <git rev-parse option>: that directory without symlinks. Fails when
+# git does, because `cd ""` would silently stay in the current directory.
+physical() {
+  local dir
+  dir="$(git rev-parse "$1")" && [ -n "$dir" ] && (cd "$dir" && pwd -P)
+}
+{ TOP="$(physical --show-toplevel)" && OWN_GIT_DIR="$(physical --absolute-git-dir)" \
+  && COMMON_GIT_DIR="$(physical --git-common-dir)"; } || die "not inside a git worktree"
+[ "$OWN_GIT_DIR" != "$COMMON_GIT_DIR" ] || die "run from an issue-to-pr worktree, not the main checkout ($TOP)"
+[ ! -f "$TOP/.env" ] || die "$TOP/.env exists; it overrides the environment, refusing"
+
+# ── Credentials ──────────────────────────────────────────────────────────────
+# Strip every credential and selector toolbox-run.sh could forward. The GitHub
+# ones serve only the GitHub-synced environments; local-host syncs an OCI
+# artifact. The bash builtins avoid sed, whose BRE alternation (\|) BSD sed on
+# macOS lacks.
+while IFS= read -r v; do
+  case "$v" in
+    AWS_*|AZURE_*|ARM_*|GOOGLE_*|CLOUDSDK_*|KROPS_PROFILE|GITHUB_TOKEN|GITHUB_USER|GIT_REPO_URL) unset "$v" ;;
+  esac
+done < <(compgen -e)
+
+# toolbox-run.sh always mounts $HOME/.krops-azure, the Azure login cache (#951).
+# Give it an empty HOME, and keep pointing the engine clients at their real
+# configuration (Docker contexts, Podman connections and storage).
+STATE="$OWN_GIT_DIR/krops-local-lifecycle"
+MARKER="$STATE/world"
+mkdir -p "$STATE/home"
+export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export HOME="$STATE/home"
+
+PIDFILE="${LOCAL_LIFECYCLE_PIDFILE:-}"
+unset LOCAL_LIFECYCLE_PIDFILE
+write_pid() { [ -z "$PIDFILE" ] || echo "$1" > "$PIDFILE" || die "cannot write $PIDFILE"; }
+write_pid "$$"   # the engine calls below can hang
+
+# ── Container engine ─────────────────────────────────────────────────────────
+# Choose it like toolbox-run.sh, and export it so that both use the same one.
+if [ -z "${CONTAINER_ENGINE:-}" ]; then
+  if docker info >/dev/null 2>&1; then
+    CONTAINER_ENGINE=docker
+    if docker --version 2>/dev/null | grep -qi podman; then CONTAINER_ENGINE=podman; fi
+  elif podman info >/dev/null 2>&1; then
+    CONTAINER_ENGINE=podman
+  else
+    die "no running container engine found (tried docker and podman)"
+  fi
+fi
+case "$CONTAINER_ENGINE" in docker|podman) ;; *) die "unsupported CONTAINER_ENGINE '$CONTAINER_ENGINE'" ;; esac
+export CONTAINER_ENGINE
+
+# ── The local-host world ─────────────────────────────────────────────────────
+# world: "<id> <name>" of each of its containers, running or stopped. This
+# covers the kind clusters: their nodes are containers named after the cluster
+# (mgmt-control-plane). Fails when the engine does not answer.
+world() {
+  local all
+  all="$("$CONTAINER_ENGINE" ps -a --no-trunc --format '{{.ID}} {{.Names}}')" || return 1
+  grep -E ' (krops-registry$|mgmt-|local-management|local-workload)' <<<"$all" || true
+}
+# toolboxes: one line per running krops toolbox container. The image reference
+# is the one it was started with, so a moved tag still shows its name; the
+# entrypoint covers an image started by ID or under another name. Fails when
+# the engine does not answer.
+toolboxes() {
+  local ids all
+  ids="$("$CONTAINER_ENGINE" ps -q)" || return 1
+  [ -n "$ids" ] || return 0
+  # shellcheck disable=SC2086 # one argument per ID
+  all="$("$CONTAINER_ENGINE" inspect --type container --format \
+    '{{.Name}} {{.Config.Image}} {{.Config.Entrypoint}}{{range .Mounts}} {{.Source}}:{{.Destination}}{{end}}' $ids)" || return 1
+  grep -E 'krops-toolbox|toolbox-entrypoint\.sh' <<<"$all" || true
+}
+# The marker holds the engine, then the container IDs seen when the last run
+# ended. A world that shares none of them was created by someone else since.
+# Without IDs the bootstrap never got to record them, so the world is its own.
+is_ours() {
+  local ids
+  [ -f "$MARKER" ] || return 1
+  ids="$(sed 1d "$MARKER")"
+  [ -z "$ids" ] || grep -qF -- "$ids" <<<"$WORLD"
+}
+
+if [ -f "$MARKER" ]; then
+  engine="$(sed -n 1p "$MARKER")"
+  [ "$engine" = "$CONTAINER_ENGINE" ] \
+    || die "this worktree's last local-host world was created with $engine, not $CONTAINER_ENGINE; set CONTAINER_ENGINE=$engine"
+fi
+TOOLBOXES="$(toolboxes)" || die "$CONTAINER_ENGINE did not describe its running containers, so another toolbox run cannot be ruled out"
+[ -z "$TOOLBOXES" ] || die "a krops toolbox container is running ($(cut -d' ' -f1,2 <<<"$TOOLBOXES" | paste -sd , -)); not starting next to it"
+WORLD="$(world)" || die "$CONTAINER_ENGINE did not list its containers, so an existing local-host world cannot be ruled out"
+NAMES="$(cut -d' ' -f2 <<<"$WORLD" | paste -sd ' ' -)"
+if [ "$VERB" = bootstrap ]; then
+  [ -z "$WORLD" ] || die "a local-host world already exists ($NAMES); not touching it"
+  echo "$CONTAINER_ENGINE" > "$MARKER"
+elif [ -z "$WORLD" ]; then
+  rm -f "$MARKER"
+else
+  is_ours || die "this worktree did not create the local-host world on this machine ($NAMES); not touching it"
+fi
+
+# ── Run ──────────────────────────────────────────────────────────────────────
+cd "$TOP"
+if [ "$TARGET" = --no-profile ]; then set -- "$VERB"; else set -- "$VERB" "$TARGET"; fi
+scripts/toolbox-run.sh "$@" &
+RUN=$!
+write_pid "$RUN"
+rc=0
+wait "$RUN" || rc=$?
+write_pid "$$"
+
+if [ -f "$MARKER" ]; then
+  if ! TOOLBOXES="$(toolboxes)" || ! WORLD="$(world)"; then
+    echo "local-lifecycle: $CONTAINER_ENGINE did not list its containers; $MARKER is unchanged" >&2
+  elif [ -n "$TOOLBOXES" ] && grep -qvF -- "$TOP:/workspace" <<<"$TOOLBOXES"; then
+    rm -f "$MARKER"
+    echo "local-lifecycle: another krops toolbox ran at the same time, so the local-host world may not be ours; a human has to check it and tear it down" >&2
+  elif [ -n "$WORLD" ]; then
+    { echo "$CONTAINER_ENGINE"; cut -d' ' -f1 <<<"$WORLD"; } > "$MARKER"
+  elif [ -z "$TOOLBOXES" ] && [ "$rc" -le 128 ]; then
+    # While our toolbox still runs, or after a signal, a container may still appear.
+    rm -f "$MARKER"
+  fi
+fi
+exit "$rc"

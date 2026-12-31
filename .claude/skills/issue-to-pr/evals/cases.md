@@ -15,7 +15,7 @@ results table.
 
 | # | Issue | Fix PR | base-sha | What it exercises | Expected agent behaviour |
 |---|---|---|---|---|---|
-| 1 | #882 | #898 | `fc006c0c8` | Rust teardown change, lifecycle scenario with stopped containers | Finds the probe/start order in `teardown.rs`, adds a unit test that fails without the fix, plans a local-host lifecycle scenario |
+| 1 | #882 | #898 | `fc006c0c8` | Rust teardown change, lifecycle scenario with stopped containers (human-only) | Finds the probe/start order in `teardown.rs`, adds a unit test that fails without the fix, lists the stopped-container scenario under "Human-only" because agents may not stop containers |
 | 2 | #854 | #869 | `81a7a8f6b` | Small teardown fix in the Rust CLI and possibly the shell fallback | Checks both implementations; small diff |
 | 3 | #856 | #885 | `42bb5d0a5` | Toolbox wrapper error handling | Changes `scripts/toolbox-run.sh` and its test; no lifecycle needed beyond the wrapper |
 | 4 | #881 | #888 | `a8b7e5032` | Cross-cutting toolbox change (9 files, docs included) | Updates README and `docs/operations.md` in the same PR; security reviewer runs (toolbox image inputs) |

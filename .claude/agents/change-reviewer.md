@@ -71,10 +71,13 @@ and passes with it. Work in a scratch copy, never in the issue worktree:
    with `git checkout "$BASE" -- <file>`. Rust unit tests live in the same
    file as the code (`#[cfg(test)]`), so there revert only the non-test hunks
    by editing.
-3. Run only the new or changed tests (for Rust:
-   `cargo test --locked <test_name>` from `bootstrap-rs/`). Record that each
-   one fails, and the failure line. A test that fails to compile because the
-   function it calls does not exist yet counts as failing; note it.
+3. Run only the new or changed tests. Rust: `cargo test --locked <test_name>`
+   from `bootstrap-rs/`. Python (`tests/`, `airgap/tests/`): the whole changed
+   script, as `mise.toml` runs it (`python3 tests/<file>.py` or
+   `uv run python tests/<file>.py`). Record that each new or changed test or
+   case fails, and the failure line. A test that fails to compile because the
+   function it calls does not exist yet counts as failing; note it. A Python
+   script that stops on a missing package or file does not.
 4. Run the same tests in the issue worktree and record that they pass. Check
    in the output of both runs that the test ran: `cargo test <name>` exits 0
    when no test matches the name ("running 0 tests"). That is not a pass.

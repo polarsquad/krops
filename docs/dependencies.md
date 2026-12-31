@@ -15,10 +15,15 @@ Renovate discovers and updates versions in:
 
 - `mise.toml`, `mise.aws.toml`, `mise.azure.toml`, `mise.gcp.toml`,
   `mise.local-host.toml`, and `mise.local-talos.toml`: tool pins and the Zarf
-  CLI pin, plus the azure-cli pipx pin (`mise.azure.toml`) and the gcloud pin
-  (`mise.gcp.toml`, resolved via the gcr.io/google-cloud-cli docker
-  datasource). Explicit per-tool custom managers replace the native mise
-  manager so each pin resolves against the intended upstream project. The
+  CLI pin, plus the azure-cli pipx pin (`mise.azure.toml`), through Renovate's
+  native `mise` manager (issue [#977](https://github.com/polarsquad/krops/issues/977)).
+  Two pins keep explicit custom managers: the gcloud pin (`mise.gcp.toml`,
+  resolved via the gcr.io/google-cloud-cli docker datasource, because the
+  native manager skips it) and the `min_version` self-pin (`jdx/mise`). The
+  native manager gives `kubectl` the depName `kubectl`, so the
+  `kubernetes-version` group lists it next to `kubernetes/kubernetes`, and
+  `flux2` resolves with the `github-tags` datasource, which the `flux` group
+  matches. The
   node pin additionally carries a version cap (issue [#724](https://github.com/polarsquad/krops/issues/724)): the CI
   digest-pinning job installs and runs the pinned Renovate CLI, which only
   accepts node 24.x, so Renovate proposes 24.x updates for the mise node

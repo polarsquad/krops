@@ -4,8 +4,8 @@
   // Version sources covered:
   //   - Flux / Helm / Kubernetes manifests under mgmt/ and workload/
   //   - GitHub Actions workflow action pins (.github/workflows/)
-  //   - mise tool pins (explicit per-tool custom managers below; the native
-  //     mise manager is disabled so dep resolution is deterministic)
+  //   - mise tool pins (the native mise manager, plus custom managers below
+  //     for gcloud and the min_version self-pin)
   //   - clusterctl operator provider manifests under mgmt/*/capi-providers/
   //   - kind node images (cluster classes, airgap scripts, image inventory)
   //   - airgap image inventory and zarf.yaml image lists
@@ -40,131 +40,11 @@
   "helm-values": {
     "managerFilePatterns": ["/(^|/)(mgmt|workload)/.+\\.ya?ml$/"]
   },
-  // Explicit per-tool custom managers replace the native mise manager so each
-  // tool resolves against the exact upstream GitHub repo we install from.
-  "mise": {
-    "enabled": false
-  },
+  // The native mise manager resolves the mise.toml and mise.<env>.toml pins
+  // against their upstream repos (#977). Only gcloud (unsupported datasource)
+  // and the min_version self-pin keep custom managers below.
   "customManagers": [
     // ── mise tool pins ────────────────────────────────────────────────────
-    {
-      "customType": "regex",
-      "description": "mise: go toolchain pin",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["go = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "golang",
-      "datasourceTemplate": "golang-version",
-      "versioningTemplate": "loose",
-      "autoReplaceStringTemplate": "go = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: python toolchain pin",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["python = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "python/cpython",
-      "datasourceTemplate": "github-tags",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "python = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: uv pin (docs site build)",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["uv = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "astral-sh/uv",
-      "datasourceTemplate": "github-releases",
-      "autoReplaceStringTemplate": "uv = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: kubectl version pin",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["kubectl = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "kubernetes/kubernetes",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "kubectl = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: kind version pin",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["kind = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "kubernetes-sigs/kind",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "kind = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: helm version pin",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["helm = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "helm/helm",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "helm = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: clusterctl version pin",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["clusterctl = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "kubernetes-sigs/cluster-api",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "clusterctl = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: flux2 CLI pin (floating latest tag)",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["flux2 = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "fluxcd/flux2",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "flux2 = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: sops pin (floating latest tag)",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["sops = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "getsops/sops",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "sops = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: age pin (floating latest tag)",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["age = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "FiloSottile/age",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "age = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: jq pin (agentic workflow guard hook, #949)",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["jq = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "jqlang/jq",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^jq-(?<version>.+)",
-      "autoReplaceStringTemplate": "jq = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: zarf CLI pin (github backend)",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["\\[tools\\.\"github:zarf-dev/zarf\"\\]\\nversion = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "zarf-dev/zarf",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)"
-    },
     {
       "customType": "regex",
       "description": "mise: min_version self-pin",
@@ -197,45 +77,6 @@
     },
     {
       "customType": "regex",
-      "description": "mise: aws-cli pin (floating latest tag)",
-      "managerFilePatterns": ["/(^|/)mise\\.aws\\.toml$/"],
-      "matchStrings": ["aws-cli = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "aws/aws-cli",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "aws-cli = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: clusterawsadm pin (inline table form)",
-      "managerFilePatterns": ["/(^|/)mise\\.aws\\.toml$/"],
-      "matchStrings": ["clusterawsadm = \\{ version = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "kubernetes-sigs/cluster-api-provider-aws",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "clusterawsadm = { version = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: talosctl pin (local-talos environment layer, issue #105)",
-      "managerFilePatterns": ["/(^|/)mise\\.local-talos\\.toml$/"],
-      "matchStrings": ["talosctl = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "siderolabs/talos",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "talosctl = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: azure-cli pin (pipx backend, azure environment layer, issue #71)",
-      "managerFilePatterns": ["/(^|/)mise\\.azure\\.toml$/"],
-      "matchStrings": ["\"pipx:azure-cli\" = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "azure-cli",
-      "datasourceTemplate": "pypi",
-      "autoReplaceStringTemplate": "\"pipx:azure-cli\" = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
       "description": "mise: gcloud pin (gcp environment layer, issue #72); the gcr.io google-cloud-cli image tags mirror the SDK releases",
       "managerFilePatterns": ["/(^|/)mise\\.gcp\\.toml$/"],
       "matchStrings": ["gcloud = \"(?<currentValue>[^\"]+)\""],
@@ -243,25 +84,6 @@
       "datasourceTemplate": "docker",
       "versioningTemplate": "semver",
       "autoReplaceStringTemplate": "gcloud = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: node toolchain pin (hosts the npm:markdownlint-cli2 tool, #243)",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["node = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "nodejs/node",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)",
-      "autoReplaceStringTemplate": "node = \"{{newValue}}\""
-    },
-    {
-      "customType": "regex",
-      "description": "mise: markdownlint-cli2 pin (npm backend, #243)",
-      "managerFilePatterns": ["/(^|/)mise\\.toml$/"],
-      "matchStrings": ["\"npm:markdownlint-cli2\" = \"(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "markdownlint-cli2",
-      "datasourceTemplate": "npm",
-      "autoReplaceStringTemplate": "\"npm:markdownlint-cli2\" = \"{{newValue}}\""
     },
     // ── bootstrap.toml chart pins (annotation-driven) ─────────────────────
     // Datasource and depName live in `# renovate:` comments next to the
@@ -673,7 +495,7 @@
     },
     {
       "description": "Group Flux controller images and CLI updates",
-      "matchDatasources": ["docker", "github-releases", "helm"],
+      "matchDatasources": ["docker", "github-releases", "github-tags", "helm"],
       "matchPackageNames": [
         "/^ghcr\\.io/fluxcd//",
         "/^ghcr\\.io/controlplaneio-fluxcd//",
@@ -726,6 +548,7 @@
       "description": "Group all Kubernetes-release-version pins into one PR",
       "matchDepNames": [
         "kindest/node",
+        "kubectl",
         "kubernetes/kubernetes",
         "registry.k8s.io/kube-apiserver",
         "registry.k8s.io/kube-controller-manager",
@@ -785,9 +608,9 @@
       // and renovate 44.x declares engines node ^24.11.0, so a 26.x node pin
       // would move the job's runner environment outside the supported range
       // and fail the job (#718). Both CI node surfaces must stay on the
-      // 24.x line together: the mise pin (nodejs/node, jdx/mise-action
-      // installs from mise.toml) and the setup-node pin (node, tracked
-      // through actions/setup-node's node-version input in validate.yml).
+      // 24.x line together: the mise pin (node, from mise.toml through the
+      // native mise manager) and the setup-node pin (node, tracked through
+      // actions/setup-node's node-version input in validate.yml).
       // Cap both until a Renovate release supports node 26, then lift the
       // cap and carry both pins to 26.x in one PR.
       "description": "Cap the mise and setup-node pins to the 24.x line until Renovate supports node 26 (#724)",

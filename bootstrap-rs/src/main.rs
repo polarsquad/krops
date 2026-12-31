@@ -4101,7 +4101,12 @@ else:
         assert_eq!(cfg.repo.bootstrap.registry_name, "krops-registry");
         assert_eq!(cfg.repo.bootstrap.flux_namespace, "flux-system");
         assert_eq!(cfg.repo.bootstrap.mgmt_namespace, "default");
-        assert_eq!(cfg.repo.charts["flux-operator"], "0.66.0");
+        // tests/test-bootstrap-config.py compares the version with the manifests.
+        assert!(cfg
+            .repo
+            .charts
+            .get("flux-operator")
+            .is_some_and(|version| !version.is_empty()));
     }
 
     #[test]

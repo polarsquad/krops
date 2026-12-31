@@ -10,21 +10,32 @@ from renovate_harness import run_renovate
 
 PACKAGE_FILE = "airgap/zarf.yaml"
 DEP_NAME = "kubernetes-sigs/cluster-api"
+# A fixed older release for Renovate to update from, with its real checksums.
+# It does not follow the version pinned in airgap/zarf.yaml.
 OLD_VERSION = "v1.14.3"
 OLD_DIGESTS = {
-    "bdd7e8dd0863f9c996f508b7525a86a0b894f36c6b05335b2659a1d928e8d20e": "5915523f13949884d29d5254445b8d294ba314b5dacb3e8eff9e42f1c9d2e684",
-    "25a693b888a307f68ea00f9a251aa02971026bc2795b518142a565737902289f": "eea3a3ecc64ae155c57eea35378d833285a92cb549c3298a18765bc40a7a3f7b",
+    "darwin-arm64": "5915523f13949884d29d5254445b8d294ba314b5dacb3e8eff9e42f1c9d2e684",
+    "linux-arm64": "eea3a3ecc64ae155c57eea35378d833285a92cb549c3298a18765bc40a7a3f7b",
 }
+CLUSTERCTL_ASSET = re.compile(
+    r"(/releases/download/)(v[^/\s]+)(/clusterctl-(\S+)\n\s+shasum: )([a-f0-9]{64})"
+)
 DIGEST = re.compile(r"^[a-f0-9]{64}$")
 
 
 def older_clusterctl_fixture(relative: str, text: str) -> str:
     if relative != PACKAGE_FILE:
         return text
-    text = text.replace("/releases/download/v1.14.4/clusterctl-", f"/releases/download/{OLD_VERSION}/clusterctl-")
-    for current, old in OLD_DIGESTS.items():
-        text = text.replace(current, old)
-    return text
+    pins = CLUSTERCTL_ASSET.findall(text)
+    if sorted(pin[3] for pin in pins) != sorted(OLD_DIGESTS):
+        sys.exit(f"{PACKAGE_FILE}: expected one clusterctl asset for each of {sorted(OLD_DIGESTS)}")
+    if len({pin[1] for pin in pins}) != 1:
+        sys.exit(f"{PACKAGE_FILE}: clusterctl assets pin different versions")
+    if len({pin[4] for pin in pins}) != len(pins):
+        sys.exit(f"{PACKAGE_FILE}: clusterctl assets share a checksum")
+    return CLUSTERCTL_ASSET.sub(
+        lambda m: f"{m[1]}{OLD_VERSION}{m[3]}{OLD_DIGESTS[m[4]]}", text
+    )
 
 
 def main() -> int:

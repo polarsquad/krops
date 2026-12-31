@@ -625,3 +625,57 @@ by the registry; this section is the canonical copy of its entries).
   the file, so digest updates keep being proposed; pin a new ref by hand when
   adding it. Tracked in [#901](https://github.com/polarsquad/krops/issues/901).
 - **Status**: open
+
+## Agentic workflow
+
+### The guard hook matches command text, so it is a seatbelt and not a sandbox
+
+- **What**: `.claude/hooks/guard-bash.sh` splits a Bash call with
+  `.claude/hooks/parse-call.jq` and checks each command by its text. A
+  determined agent could get around it through an interpreter. Through Bash
+  an agent can still write wherever your user can, including the main
+  checkout and the hook itself. A `Grep` over a directory that contains
+  `.env`, and `grep -r KEY .` in Bash, can read those files; the hook blocks
+  only a path or glob that names them. A program that mise started can print
+  its own environment.
+- **Where it bites**: the six `issue-to-pr` subagents in Claude Code.
+- **Why**: a hook over command text cannot sandbox the shell
+  ([#945](https://github.com/polarsquad/krops/pull/945),
+  [#946](https://github.com/polarsquad/krops/pull/946)).
+- **Workaround / status**: the human gates remain the main control. Review
+  the whole diff at the push gate, `.claude/` included.
+- **Status**: open
+
+### The guard hook blocks some harmless commands
+
+- **What**: a command such as `ls .env`, a search for the text `sops/age`,
+  or a command whose quoting the hook cannot parse is blocked.
+- **Where it bites**: the six `issue-to-pr` subagents, on ordinary read
+  commands.
+- **Why**: the rules match paths and text, not intent
+  ([#945](https://github.com/polarsquad/krops/pull/945)).
+- **Workaround / status**: split the command into simpler commands, or run
+  the read in the main session.
+- **Status**: open
+
+### The agentic workflow runs on Claude Code only
+
+- **What**: the `issue-to-pr` skill, subagents and guard hook use Claude
+  Code's tools and `PreToolUse` hook.
+- **Where it bites**: maintainers who use another AI tool.
+- **Why**: only the Claude Code path is implemented
+  ([#905](https://github.com/polarsquad/krops/issues/905)).
+- **Workaround / status**: use Claude Code. Thin per-tool harnesses wait for
+  the Claude path to settle.
+- **Status**: open
+
+### The workflow does not push fixes once the PR is open
+
+- **What**: when a check fails after gate 2, the workflow stops and reports
+  the failure. It does not push a fix to the branch.
+- **Where it bites**: the CI step of `/issue-to-pr`.
+- **Why**: the push gate is per run; the next round needs a new approved
+  push.
+- **Workaround / status**: read the failing log and push a fix yourself, or
+  start a new run on the issue.
+- **Status**: open

@@ -140,8 +140,9 @@ rest.>
 | 1 | path | what and why, naming functions |
 
 ## Tests
-<New or changed tests, where they go, and what each proves. Map each
-acceptance criterion to the test or check that proves it.>
+<New or changed tests, where they go (Rust in `bootstrap-rs/`, Python scripts
+in `tests/` and `airgap/tests/`, or shell test scripts), and what each proves.
+Map each acceptance criterion to the test or check that proves it.>
 
 ## Docs
 <Pages to update in the same PR, per AGENTS.md "Keeping docs current".>

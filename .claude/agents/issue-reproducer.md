@@ -82,8 +82,12 @@ and `gh pr diff <M>`. That is enough for a PR by a bot.
 3. **Reproduce with a test** (preferred). Write the smallest test that fails
    on the base because of the reported problem, next to the existing tests for
    that code and in their style: a Rust unit or integration test in
-   `bootstrap-rs/`, or a case in the existing shell test scripts. Then run it
-   with the command the AGENTS.md validation table gives for that surface.
+   `bootstrap-rs/`, a case in the Python test scripts in `tests/` (shell
+   scripts, workflows, manifests) or `airgap/tests/` (air-gap
+   bundle), or a case in the existing shell test scripts. Run a Python script
+   as `mise.toml` does: `python3 tests/<file>.py`, or
+   `uv run python tests/<file>.py` if it needs a package. Run the others with
+   the command the AGENTS.md validation table gives for that surface.
    - It must fail for the reported reason: an assertion that shows the wrong
      behaviour, not a compile error, a missing fixture or a panic in setup.
      Test only through functions and interfaces that exist on the base; a

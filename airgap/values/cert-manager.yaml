@@ -5,13 +5,17 @@ crds:
   enabled: true
 # See docs/airgap.md finding 8.
 image:
+  # renovate: datasource=docker depName=quay.io/jetstack/cert-manager-controller currentValue=v1.22.0
   digest: sha256:cf1702d844d598bb53e8a4dd4effe4f841b3794859283f82fb8f450dd0e46802
 cainjector:
   image:
+    # renovate: datasource=docker depName=quay.io/jetstack/cert-manager-cainjector currentValue=v1.22.0
     digest: sha256:bdadc8b553f396f148ad62586b573f8faf47a1e4fc4891114374e1ac387aa7ca
 webhook:
   image:
+    # renovate: datasource=docker depName=quay.io/jetstack/cert-manager-webhook currentValue=v1.22.0
     digest: sha256:22153db422d5069ee492b77d62891e4b8b9ab9dd11f18eaee0ff24d4af89ee5b
 startupapicheck:
   image:
+    # renovate: datasource=docker depName=quay.io/jetstack/cert-manager-startupapicheck currentValue=v1.22.0
     digest: sha256:311055fc234654f6a1fa2d2ab3056e4e50c78bd5bad8874122da53ff19cb151b

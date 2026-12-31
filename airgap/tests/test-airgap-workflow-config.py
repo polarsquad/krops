@@ -413,19 +413,66 @@ def check_cluster_clean_scan() -> list[str]:
     if not function:
         return ["the deploy step must define assert_cluster_clean"]
     failures = []
-    # Stands in for kubectl: no degraded pods, the given event lines. Called as the step calls it, on the left of ||.
-    script = HELPER_SHELL + function + (
-        'event=$1\n'
-        'fake_kubectl() { if [ "$2" = events ]; then printf "%s\\n" "$event"; fi; }\n'
-        'assert_cluster_clean "mgmt cluster" fake_kubectl || exit 1\n'
+    # Stands in for kubectl: no degraded pods, the given event lines, or a
+    # failing query of either kind. mode and event are the script arguments.
+    # Called as the step calls it, on the left of ||.
+    shim = (
+        'mode=$1\n'
+        'event=$2\n'
+        'fake_kubectl() {\n'
+        '  case " $* " in\n'
+        '    *" get pods "*)\n'
+        '      if [ "$mode" = pods-fail ]; then\n'
+        '        echo "The connection to the server was refused" >&2\n'
+        '        return 1\n'
+        '      fi\n'
+        '      ;;\n'
+        '    *" get events "*)\n'
+        '      if [ "$mode" = events-fail ]; then\n'
+        '        echo "Unable to connect to the server" >&2\n'
+        '        return 1\n'
+        '      fi\n'
+        '      printf "%s\\n" "$event"\n'
+        '      ;;\n'
+        '  esac\n'
+        '}\n'
     )
-    for label, event, want in CLEAN_SCAN_CASES:
-        result = run_bash(script, event)
-        if result.returncode != want:
-            failures.append(
-                f"assert_cluster_clean ({label}): want rc={want}, got rc={result.returncode} "
-                f"{result.stdout.strip()} {result.stderr.strip()}"
-            )
+    for where, kubectl_args in (
+        ("mgmt cluster", "--context kind-airgap-mgmt"),
+        ("workload cluster", "--kubeconfig /tmp/airgap-wl.kubeconfig"),
+    ):
+        script = HELPER_SHELL + function + shim + (
+            f'assert_cluster_clean "{where}" fake_kubectl {kubectl_args} || exit 1\n'
+        )
+        for label, event, want in CLEAN_SCAN_CASES:
+            result = run_bash(script, "ok", event)
+            if result.returncode != want:
+                failures.append(
+                    f"assert_cluster_clean ({where}, {label}): want rc={want}, got rc={result.returncode} "
+                    f"{result.stdout.strip()} {result.stderr.strip()}"
+                )
+        for label, mode, query, err in (
+            ("pods query fails", "pods-fail", "pods", "The connection to the server was refused"),
+            ("events query fails", "events-fail", "events", "Unable to connect to the server"),
+        ):
+            result = run_bash(script, mode, "")
+            if result.returncode != 1:
+                failures.append(
+                    f"assert_cluster_clean ({where}, {label}): want rc=1, got rc={result.returncode} "
+                    f"{result.stdout.strip()} {result.stderr.strip()}"
+                )
+                continue
+            out = result.stdout
+            if "::error::" not in out or where not in out or query not in out:
+                failures.append(
+                    f"assert_cluster_clean ({where}, {label}): want an ::error:: line naming the "
+                    f"cluster and the {query} query, got {out.strip()!r}"
+                )
+            if err not in out and err not in result.stderr:
+                failures.append(
+                    f"assert_cluster_clean ({where}, {label}): want the kubectl error "
+                    f"{err!r} in the output, got {out.strip()!r} {result.stderr.strip()!r}"
+                )
     return failures
 
 

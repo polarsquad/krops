@@ -221,7 +221,7 @@ create.
 ## Azure environment (azure)
 
 The `azure` environment mirrors `aws`: a disposable kind cluster bootstraps
-Flux, CAPZ v1.28.2 provisions an AKS management cluster (`swedencentral-management`),
+Flux, CAPZ provisions an AKS management cluster (`swedencentral-management`),
 the pivot moves the management objects into it, and the management cluster's
 ASO (bundled with CAPZ) reconciles the workload Azure resources from
 `mgmt/azure/infrastructure/workload-resources/`.
@@ -262,7 +262,7 @@ flowchart TD
         CM[cert-manager]
         CO[capi-operator]
         CAPIS[capi-system]
-        CAPZS["capz-system (CAPZ v1.28.2 + bundled ASO)"]
+        CAPZS["capz-system (CAPZ + bundled ASO)"]
         CAAPH[caaph-system]
         AZID["azure-identity (secret-free)<br/>AzureClusterIdentity: WorkloadIdentity"]
         ASOWI["aso-workload-identity<br/>krops-capz + FICs + data RG"]
@@ -325,7 +325,7 @@ cert-manager (the Azure resources moved to the management cluster in issue #559)
 The `gcp` environment mirrors `azure`: a disposable kind cluster bootstraps
 Flux, CAPG v1.13.1-zonal.1 (the zonal fork) provisions a GKE management cluster
 (`europe-north1-management`), the pivot moves the management objects into
-it, and the management cluster's Config Connector (KCC 1.162.0) reconciles
+it, and the management cluster's Config Connector (KCC) reconciles
 the GCP workload resources from
 `mgmt/gcp/infrastructure/workload-resources/` (issue [#560](https://github.com/polarsquad/krops/issues/560): the
 workload
@@ -372,7 +372,7 @@ flowchart TD
         CAPIS[capi-system]
         CAPGS["capg-system (CAPG v1.13.1-zonal.1)<br/>WIF credential Secret, secret-free"]
         CAAPH[caaph-system]
-        KCCO["kcc-operator (1.162.0, Helm chart via OCIRepository)"]
+        KCCO["kcc-operator (Helm chart via OCIRepository)"]
         KCC["kcc (ConfigConnector in cnrm-system)<br/>WIF credential Secret"]
         KCCI["kcc-identity (KCC-managed)<br/>krops pool + mgmt provider + GSA grants"]
         WRES["workload-resources (KCC CRs, issue #560)<br/>networking / storage / postgres / iam"]
@@ -510,9 +510,9 @@ podinfo (HelmRelease reconciled by local workload Flux from OCI artifact)
 
 The `local-talos` environment targets physical bare metal: a disposable kind
 cluster installs CAPI with the Tinkerbell infrastructure provider (CAPT pinned
-to fork v0.7.1) and Talos bootstrap/control-plane providers (CABPT v0.11.0,
-CACPPT v0.11.1). The controllers match a committed Tinkerbell Hardware object
-(`talos-mgmt-01`), PXE-boot the target machine, and bring up an immutable
+to fork v0.7.1) and Talos bootstrap/control-plane providers (CABPT and CACPPT,
+pinned in `mgmt/local-talos/capi-providers/`). The controllers match a
+committed Tinkerbell Hardware object (`talos-mgmt-01`), PXE-boot the target machine, and bring up an immutable
 single-node control plane. The installer image is set with the
 `hardware.tinkerbell.org/installer-image` annotation on the Hardware CR,
 mirrored into `status.installerImage` by the CAPT fork and injected by CABPT;
@@ -550,8 +550,8 @@ flowchart TD
         CO[capi-operator]
         CAPIS[capi-system]
         CAPT["capt-system (Tinkerbell CAPT v0.7.1 fork)"]
-        CABPT["cabpt-system (Talos bootstrap v0.11.0)"]
-        CACPPT["cacppt-system (Talos control plane v0.11.1)"]
+        CABPT["cabpt-system (Talos bootstrap)"]
+        CACPPT["cacppt-system (Talos control plane)"]
         TALOSMGMT["clusters/management<br/>talos-mgmt-01 (explicit controlPlaneRef)"]
 
         FS --> CM --> CO --> CAPIS

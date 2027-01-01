@@ -70,7 +70,8 @@ The Flux registration in `flux-ks.yaml` follows the existing entries:
 in Git, and a `healthChecks` entry naming one CRD the provider installs so
 Flux waits for it.
 
-Contract note: this repo pins CAPI core v1.14.4, which speaks the v1beta2
+Contract note: this repo pins CAPI core in
+`mgmt/<env>/capi-providers/capi-system/providers.yaml`. It speaks the v1beta2
 contract and still accepts v1beta1-contract providers until the v1beta1
 removal (tentatively CAPI v1.16, April 2027). Prefer providers that already
 speak v1beta2.
@@ -80,7 +81,7 @@ speak v1beta2.
 CAPA is the provider this repo already runs; use it as the template:
 
 - `mgmt/aws/capi-providers/capa-system/providers.yaml` declares
-  `InfrastructureProvider aws` v2.13.1 with `configSecret: aws-credentials`
+  `InfrastructureProvider aws` with `configSecret: aws-credentials`
   and the EKS feature gates
   (`EKS=true,EKSEnableIAM=true,EKSAllowAddRoles=true,MachinePool=true`).
 - The `aws-credentials` secret is created imperatively from ambient credentials
@@ -95,14 +96,14 @@ CAPA is the provider this repo already runs; use it as the template:
 
 ### Azure (CAPZ)
 
-CAPZ v1.28.2 speaks the v1beta1 contract (accepted by CAPI v1.14 until the
+CAPZ speaks the v1beta1 contract (accepted by CAPI v1.14 until the
 v1beta1 removal) and bundles Azure Service Operator (ASO), which backs the
 managed-AKS path.
 
 The `azure` environment is the worked example: `mgmt/azure/` (see
 [azure.md](./azure.md)). Reuse it rather than adding CAPZ to `mgmt/aws/`:
 the provider is `capi-providers/capz-system/providers.yaml`
-(`InfrastructureProvider azure` v1.28.2 with `configSecret: capz-variables`
+(`InfrastructureProvider azure` with `configSecret: capz-variables`
 carrying `ADDITIONAL_ASO_CRDS`), credentials are one SOPS Secret read by
 both `AzureClusterIdentity` and ASO's `credential-from` annotation, and
 clusters use `AzureASOManagedCluster` / `AzureASOManagedControlPlane` /
@@ -157,13 +158,13 @@ PXE-boot a bare-metal management machine. See the architecture diagram in
      name: talos
      namespace: cabpt-system
    spec:
-     version: "v0.11.0"
+     version: "vX.Y.Z" # the file above has the pinned version
      fetchConfig:
        url: "https://github.com/sidero-community/cluster-api-bootstrap-provider-talos/releases"
    ```
 
    The control plane provider is the same shape
-   (`cacppt-system/provider.yaml`: ControlPlaneProvider `talos` v0.11.1).
+   (`cacppt-system/provider.yaml`: ControlPlaneProvider `talos`).
 2. Set `fetchConfig.url` explicitly to the
    [sidero-community](https://github.com/sidero-community) releases: the CAPI
    operator's embedded clusterctl defaults resolve `talos` to the archived

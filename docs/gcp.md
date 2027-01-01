@@ -12,7 +12,7 @@ clusters no longer run their own Config Connector).
 | AWS (`aws`) | Azure (`azure`) | GCP (`gcp`) |
 |---|---|---|
 | CAPA, `AWSManagedControlPlane` | CAPZ, `AzureASOManagedControlPlane` | CAPG v1.13.1-zonal.1 (fork, [#641](https://github.com/polarsquad/krops/issues/641)), `GCPManagedControlPlane` (GKE) |
-| ACK controllers on the management cluster only (issue [#346](https://github.com/polarsquad/krops/issues/346)) | ASO bundled by CAPZ on the management cluster only (workload release removed, issue [#559](https://github.com/polarsquad/krops/issues/559)) | Config Connector (KCC 1.162.0) on the management cluster only (issue [#560](https://github.com/polarsquad/krops/issues/560)) |
+| ACK controllers on the management cluster only (issue [#346](https://github.com/polarsquad/krops/issues/346)) | ASO bundled by CAPZ on the management cluster only (workload release removed, issue [#559](https://github.com/polarsquad/krops/issues/559)) | Config Connector (KCC) on the management cluster only (issue [#560](https://github.com/polarsquad/krops/issues/560)) |
 | Static SOPS credentials on the management cluster (no EKS Pod Identity since issue [#346](https://github.com/polarsquad/krops/issues/346)) | Entra Workload Identity | Workload Identity Federation (WIF pool `krops`) |
 | S3 bucket | Storage account + blob container | Storage bucket (versioning, uniform access, PAP) |
 | RDS PostgreSQL | PostgreSQL Flexible Server | Cloud SQL (private IP, IAM auth) |
